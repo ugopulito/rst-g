@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://assets/vehicles/enduro.glb" id="bike"]
 [ext_resource type="PackedScene" path="res://assets/characters/rider.glb" id="rider"]
 [ext_resource type="Script" path="res://scripts/rider.gd" id="rider_script"]
-[ext_resource type="AudioStream" path="res://assets/sounds/engine.wav" id="engine"]
+[ext_resource type="Script" path="res://scripts/ride_sound.gd" id="engine"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.42
@@ -92,11 +92,9 @@ spot_range = 60.0
 spot_attenuation = 0.9
 spot_angle = 32.0
 
-[node name="Engine" type="AudioStreamPlayer3D" parent="."]
+[node name="Engine" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
-stream = ExtResource("engine")
-unit_size = 5.0
-max_distance = 120.0
+script = ExtResource("engine")
 
 [node name="Dust" type="CPUParticles3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0.85)

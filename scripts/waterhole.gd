@@ -5,12 +5,13 @@ extends MeshInstance3D
 ## Render layer of what the mirror ignores (grass, water): layer 2.
 const NO_REFLECTION := 2
 const MIRROR_RANGE := 55.0
-const MIRROR_SCALE := 0.35
 
 @export var material: ShaderMaterial
 var _view := SubViewport.new()
 var _camera := Camera3D.new()
 var _level := 0.0
+## Resolution of the reflection, relative to the window.
+var mirror_scale := 0.35
 
 
 func build(data: WorldData, height_tex: Texture2D) -> void:
@@ -46,7 +47,7 @@ func update_mirror(cam: Camera3D, force := false) -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	if not on:
 		return
-	var size := Vector2i(Vector2(cam.get_viewport().get_visible_rect().size) * MIRROR_SCALE)
+	var size := Vector2i(Vector2(cam.get_viewport().get_visible_rect().size) * mirror_scale)
 	if _view.size != size:
 		_view.size = size
 	# Reflect the camera, then flip its up axis to keep a right-handed basis:

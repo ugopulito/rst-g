@@ -65,6 +65,12 @@ def main() -> None:
         else:
             (OUT / f"{name}{pathlib.PurePosixPath(item['url']).suffix}").write_bytes(raw)
         print(name, "ok")
+    # Raw takes for tools/build_ride_sounds.gd, kept out of the project files.
+    cache = OUT.parent.parent / ".godot" / "recordings"
+    cache.mkdir(parents=True, exist_ok=True)
+    for name, item in json.loads((OUT.parent / "manifest.json").read_text())["recordings"].items():
+        (cache / f"{name}.mp3").write_bytes(get(item["url"]))
+        print(name, "ok")
 
 
 if __name__ == "__main__":

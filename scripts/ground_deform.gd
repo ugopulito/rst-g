@@ -46,7 +46,11 @@ func follow(p: Vector3) -> void:
 	if page != _centre:
 		_centre = page
 		_shift()
-	position = Vector3(roundf(p.x / CELL) * CELL, 0, roundf(p.z / CELL) * CELL)
+	var snapped_to := Vector3(roundf(p.x / CELL) * CELL, 0, roundf(p.z / CELL) * CELL)
+	if position != snapped_to:
+		position = snapped_to
+		# The ground stays still under the moving mesh, see GrassField.follow().
+		RenderingServer.instance_teleport(get_instance())
 	for m in _users:
 		m.set_shader_parameter("patch_centre", Vector2(position.x, position.z))
 	if _changed:

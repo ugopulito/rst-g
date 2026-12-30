@@ -13,9 +13,13 @@ const RINGS := [
 	["res://assets/generated/herb_far.res", 60, 14.0, 60.0, true, 24.0],
 ]
 
+## Tufts allocated, relative to the counts above; thin() picks how many are drawn.
+const DENSEST := 1.8
+
 @export var material: ShaderMaterial
 
 var _rings: Array[Node3D] = []
+var _tufts: Array[MultiMesh] = []
 var materials: Array[ShaderMaterial] = []
 
 
@@ -40,7 +44,8 @@ func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = load(ring[0])
-		mm.instance_count = int(ring[1] * tile * tile / 64.0)
+		mm.instance_count = int(ring[1] * tile * tile / 64.0 * DENSEST)
+		_tufts.append(mm)
 		for k in mm.instance_count:
 			var b := Basis(Vector3.UP, rng.randf() * TAU)
 			mm.set_instance_transform(k, Transform3D(b, Vector3(rng.randf() * tile, 0, rng.randf() * tile)))
@@ -64,4 +69,16 @@ func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex:
 func follow(cam: Vector3) -> void:
 	for ring in _rings:
 		var tile: float = ring.get_meta("tile")
-		ring.position = Vector3(floorf(cam.x / tile) * tile, 0, floorf(cam.z / tile) * tile)
+		var corner := Vector3(floorf(cam.x / tile) * tile, 0, floorf(cam.z / tile) * tile)
+		if ring.position == corner:
+			continue
+		ring.position = corner
+		# The grass itself did not move: no motion vectors, or FSR 2 smears it.
+		for node: GeometryInstance3D in ring.get_children():
+			RenderingServer.instance_teleport(node.get_instance())
+
+
+## density: from 0 to DENSEST. Tufts are in random order, so any part is even.
+func thin(density: float) -> void:
+	for mm in _tufts:
+		mm.visible_instance_count = int(mm.instance_count * density / DENSEST)

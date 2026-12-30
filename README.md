@@ -1,6 +1,6 @@
 # Savane
 
-Savane africaine explorable à pied, vue à la première personne. Godot 4.7 (GDScript, renderer Forward+, rendu à 59 % agrandi par FSR).
+Savane africaine explorable à pied, vue à la première personne. Godot 4.7 (GDScript, renderer Forward+).
 Référence visuelle : « AFRICAN SAVANNA - Procedural Environment », Sylvain Lebeau (galerie Poly Haven).
 
 ## Lancer
@@ -30,12 +30,23 @@ Mesures et captures : `tools/bench.gd`, lancé avec le Godot Windows sur cette c
 | Vue poursuite / vue pilote | C (sur la moto) |
 | Vol libre (monter / descendre) | F (Espace / Ctrl) |
 | Avancer l'heure | T : aube, midi, fin d'après-midi, coucher, nuit |
+| Qualité d'image | G : Fluide (FSR 1 à 59 %), Haute (FSR 2 à 77 %, par défaut), Ultra (FSR 2 à 100 %) ; choix conservé |
 | Aide / libérer la souris | H / Échap |
+
+Manette (libellés Xbox) :
+
+| Action | Entrée |
+|---|---|
+| Moto | RT gaz, LT frein, stick gauche tourner, A lever la roue avant, B déraper, X salto (avec LT : avant) |
+| À pied | stick gauche marcher, RB courir, A sauter ; en vol libre A monter, B descendre |
+| Regard / vue | stick droit / LB |
+| Monter, descendre, se relever | Y |
+| Heure, qualité, vol libre, aide | croix haut, bas, droite ; Start |
 
 ## Structure
 
 - `scenes/main.tscn` : scène principale (environnement, soleil, terrain, décor, herbe, joueur, HUD).
-- `scripts/` : `terrain.gd` (relief et collision), `scatter.gd` (arbres, buissons, rochers), `grass_field.gd` (herbe autour de la caméra), `daylight.gd` (cycle jour/nuit, 24 min réelles par jour, réglable sur le nœud `Sun`), `waterhole.gd` (mare et reflets), `campfire.gd` (feu, allumé la nuit), `soundscape.gd` (ambiance et pas), `player.gd`, `ground_deform.gd` (ornières : carte de 8 cm par point autour de la caméra, conservée pour la partie), `motorcycle.gd` (conduite, sauts, glisse, caméras ; scène `scenes/motorcycle.tscn`), `rider.gd` (postures du pilote : assis, debout, virage jambe sortie, réception, pied à terre), `gear.gd` (couleurs de la moto et du pilote), `world_data.gd` (format des données générées).
+- `scripts/` : `terrain.gd` (relief et collision), `scatter.gd` (arbres, buissons, rochers), `grass_field.gd` (herbe autour de la caméra), `daylight.gd` (cycle jour/nuit, 24 min réelles par jour, réglable sur le nœud `Sun`), `waterhole.gd` (mare et reflets), `campfire.gd` (feu, allumé la nuit), `soundscape.gd` (ambiance et pas), `player.gd`, `ground_deform.gd` (ornières : carte de 8 cm par point autour de la caméra, conservée pour la partie), `motorcycle.gd` (conduite, sauts, glisse, caméras ; scène `scenes/motorcycle.tscn`), `ride_sound.gd` (régime, boîte 5 rapports, bruits de la moto), `graphics.gd` (niveaux de qualité, `LEVELS`), `pad.gd` (manette utilisée, vibrations), `rider.gd` (postures du pilote : assis, debout, virage jambe sortie, réception, pied à terre), `gear.gd` (couleurs de la moto et du pilote), `world_data.gd` (format des données générées).
 - `shaders/` : terrain, herbe, feuillage, objets, ciel ; `lod.gdshaderinc` gère les niveaux de détail.
 - `assets/generated/` : monde et végétation produits par `tools/bake_world.gd`. Ne pas éditer à la main.
 
@@ -44,6 +55,7 @@ Mesures et captures : `tools/bench.gd`, lancé avec le Godot Windows sur cette c
 ```bash
 python3 tools/fetch_assets.py                               # télécharge les assets de assets/manifest.json
 python3 tools/fetch_sounds.py                               # télécharge et prépare les sons (boucles)
+godot --headless --audio-driver Dummy --path . -s tools/build_ride_sounds.gd  # sons de la moto, après fetch_sounds.py
 godot --headless --path . --import                          # importe les assets
 godot --headless --path . -s tools/bake_world.gd            # régénère le monde (10 s)
 blender --background --python tools/build_bike.py -- assets/vehicles/enduro.glb    # modélise la moto
@@ -63,10 +75,14 @@ godot --headless --audio-driver Dummy --path . -s tools/tests/falls_tricks.gd  #
 godot --headless --audio-driver Dummy --path . -s tools/tests/free_ride.gd -- 1  # fréquence des chutes (graine)
 ```
 
+`tools/tests/pad.gd` se lance de la même façon : manette simulée, régime moteur, niveaux de qualité.
+
 Performances, avec affichage (Godot Windows, jamais depuis WSL) : `-s tools/tests/perf_compare.gd -- <dossier>` (coût de chaque effet) et `-s tools/tests/perf_hitches.gd -- <dossier>` (cause des images lentes). Résultats en `.txt` dans le dossier.
 
 ## Conventions
 
+- Touches et boutons : actions de `project.godot` (`[input]`), jamais de touche lue en dur.
+- Un maillage qui suit la caméra appelle `RenderingServer.instance_teleport()` à chaque saut, sinon FSR 2 laisse des traînées.
 - Circuit tout-terrain de 800 m (`LOOP` dans `bake_world.gd`) ; `WorldData.mud` donne la mollesse du sol, lue par le rendu, les ornières et la conduite.
 - Le terrain est sur la couche de collision 2 : la moto lit la carte de hauteur et ne heurte que la couche 1 (arbres, rochers).
 - Carte de 1024 m, 1 échantillon par mètre, centrée sur l'origine ; joueur limité à ±488 m.
@@ -76,4 +92,4 @@ Performances, avec affichage (Godot Windows, jamais depuis WSL) : `-s tools/test
 
 ## Crédits
 
-Modèles et textures : [Poly Haven](https://polyhaven.com), licence CC0. Sons : [OpenGameArt](https://opengameart.org), licence CC0 (Thimras, PagDev, Wolfgang_, domasx2). Moto et pilote : modélisés par le projet. Liste dans `assets/manifest.json`. Acacias, buissons, herbe et termitières : générés par le projet.
+Modèles et textures : [Poly Haven](https://polyhaven.com), licence CC0. Sons : [OpenGameArt](https://opengameart.org), licence CC0 (Thimras, PagDev, Wolfgang_). Moto : [Freesound](https://freesound.org), licence CC0 (Singular_Estudio, kyles et autres, voir le manifeste). Moto et pilote : modélisés par le projet. Liste dans `assets/manifest.json`. Acacias, buissons, herbe et termitières : générés par le projet.

@@ -10,6 +10,10 @@ const WARM_VIEWS: Array[Vector3] = [
 	Vector3(52, 107, -90), Vector3(52, 107, 90), Vector3(-140, 14, 0), Vector3(-160, -150, 45), Vector3(140, 40, 180),
 ]
 const WARM_FRAMES := 3
+const HELP_KEYS := "ZQSD marcher ou conduire   Maj courir ou lever la roue avant   A salto   Espace sauter ou freiner   E moto   C vue   F vol libre
+T changer l'heure   G qualité d'image   Échap souris   H masquer l'aide"
+const HELP_PAD := "Moto : RT gaz   LT frein   stick gauche tourner   A lever la roue avant   B déraper   X salto   Y monter ou descendre   LB vue
+À pied : stick gauche marcher   RB courir   A sauter   Croix : haut heure, bas qualité, droite vol libre   Start masquer l'aide"
 
 var _frames := 0
 var _fading := false
@@ -24,6 +28,7 @@ var _scout := Camera3D.new()
 @onready var sound: Soundscape = $Soundscape
 @onready var tracks: GroundDeform = $Tracks
 @onready var moto: Motorcycle = $Motorcycle
+@onready var graphics: Graphics = $Graphics
 @onready var hint: Label = $HUD/Hint
 @onready var gauge: Label = $HUD/Gauge
 @onready var help: Label = $HUD/Help
@@ -41,6 +46,8 @@ func _ready() -> void:
 	tracks.build(DATA, terrain.material, grass.materials)
 	water.build(DATA, height_tex)
 	fire.build(DATA)
+	graphics.restore()
+	_show_keys()
 	player.stepped.connect(_on_step)
 	player.looked.connect(moto.looked)
 	moto.setup(DATA, tracks)
@@ -123,29 +130,39 @@ func _on_step(running: bool) -> void:
 	sound.footstep("water" if player.water_depth > 0.02 else "path" if maxf(m.a, m.g) > 0.5 else "grass", running)
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not event.pressed or event.echo:
-		return
-	match (event as InputEventKey).physical_keycode:
-		KEY_T:
-			_say(daylight.next_hour())
-		KEY_E:
-			if moto.crashed:
-				if moto.down > 0.8:
-					_remount()
-			elif player.riding:
-				if absf(moto.speed) < 4.0:
-					moto.dismount()
-				else:
-					_say("Ralentis pour descendre")
-			elif hint.visible:
-				moto.mount(player)
-		KEY_C when player.riding:
-			moto.chase = not moto.chase
-		KEY_F when not player.riding:
-			_say("Vol libre" if not player.flying else "À pied")
-		KEY_H:
-			help.visible = not help.visible
+func _input(event: InputEvent) -> void:
+	if Pad.watch(event):
+		_show_keys()
+
+
+## Prompts for the device in use.
+func _show_keys() -> void:
+	hint.text = "%s : monter sur la moto" % ("Y" if Pad.used else "E")
+	help.text = HELP_PAD if Pad.used else HELP_KEYS
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("next_hour"):
+		_say(daylight.next_hour())
+	elif event.is_action_pressed("mount"):
+		if moto.crashed:
+			if moto.down > 0.8:
+				_remount()
+		elif player.riding:
+			if absf(moto.speed) < 4.0:
+				moto.dismount()
+			else:
+				_say("Ralentis pour descendre")
+		elif hint.visible:
+			moto.mount(player)
+	elif event.is_action_pressed("view") and player.riding:
+		moto.chase = not moto.chase
+	elif event.is_action_pressed("fly") and not player.riding:
+		_say("Vol libre" if not player.flying else "À pied")
+	elif event.is_action_pressed("quality"):
+		_say("Qualité : " + graphics.next())
+	elif event.is_action_pressed("help"):
+		help.visible = not help.visible
 
 
 func _say(text: String) -> void:

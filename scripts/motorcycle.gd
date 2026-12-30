@@ -6,6 +6,9 @@ extends CharacterBody3D
 
 ## A figure landed cleanly, for the HUD.
 signal told(text: String)
+## Wheels back on the ground, with the vertical speed taken (m/s).
+signal landed(force: float)
+signal fell
 
 ## Thrust in m/s2: capped by grip at low speed, then by the engine power.
 const THRUST := 9.5
@@ -115,7 +118,7 @@ var _last_yaw := 0.0
 var _fork_angle := 0.0
 
 @onready var model: Node3D = $Model
-@onready var engine: AudioStreamPlayer3D = $Engine
+@onready var engine: RideSound = $Engine
 @onready var lamp: SpotLight3D = $Model/Fork/Lamp
 @onready var fork: Node3D = $Model/Fork
 @onready var slider: Node3D = $Model/Fork/Slider
@@ -169,6 +172,8 @@ func _ready() -> void:
 	Gear.dress($Model, 1.1)
 	Gear.dress(figure, 1.5)
 	figure.visible = false
+	landed.connect(_on_landed)
+	fell.connect(_on_fell)
 
 
 func setup(data: WorldData, deform: GroundDeform) -> void:
@@ -191,10 +196,10 @@ func _physics_process(delta: float) -> void:
 	var turn := 0.0
 	var hand_brake := false
 	if rider:
-		gas = float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
-		turn = float(Input.is_physical_key_pressed(KEY_A)) - float(Input.is_physical_key_pressed(KEY_D))
-		hand_brake = Input.is_physical_key_pressed(KEY_SPACE)
-	var lift := rider != null and Input.is_physical_key_pressed(KEY_SHIFT)
+		gas = Input.get_axis("bike_brake", "bike_gas")
+		turn = Input.get_axis("bike_right", "bike_left")
+		hand_brake = Input.is_action_pressed("bike_hand_brake")
+	var lift := rider != null and Input.is_action_pressed("bike_lift")
 	# A key is all or nothing: the throttle opens in a fifth of a second.
 	_throttle = move_toward(_throttle, maxf(gas, 0.0), delta * (5.0 if gas > 0.0 else 12.0))
 	_thrust = 0.0
@@ -218,7 +223,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				speed += BRAKE * delta
 		elif gas < 0.0:
-			speed = move_toward(speed, 0.0, BRAKE * hold * delta) if speed > 0.05 else maxf(speed - REVERSE * delta, -REVERSE)
+			speed = move_toward(speed, 0.0, BRAKE * hold * -gas * delta) if speed > 0.05 else maxf(speed - REVERSE * delta, -REVERSE)
 		speed = move_toward(speed, 0.0, (0.8 + 1.4 * softness if rider else 6.0) * delta)
 		if speed > top:
 			speed = move_toward(speed, top, 7.0 * delta)
@@ -292,6 +297,7 @@ func _ride_ground(gas: float, lift: bool, delta: float) -> void:
 			impact = maxf(sin(slope) * speed - cos(slope) * _rise, 0.0)
 			if _touch_down(slope):
 				return
+			landed.emit(impact)
 			_sag_speed -= Vector2.ONE * minf(impact * 0.55, 4.5)
 			# Rear wheel first: the front still has to come down.
 			wheelie = clampf(_pitch - slope, 0.0, 1.0)
@@ -324,7 +330,7 @@ func _ride_ground(gas: float, lift: bool, delta: float) -> void:
 		# In the air: throttle lifts the nose, brake drops it, and it follows the arc.
 		# The flip key turns the bike over: backwards, or forwards with the brake.
 		var arc := atan2(velocity.y, maxf(absf(speed), 4.0)) * 0.55
-		if rider and Input.is_physical_key_pressed(KEY_Q):
+		if rider and Input.is_action_pressed("bike_flip"):
 			_pitch_rate = lerpf(_pitch_rate, -FLIP_RATE if gas < 0.0 else FLIP_RATE, minf(delta * 9.0, 1.0))
 		else:
 			_pitch_rate = lerpf(_pitch_rate, wrapf(arc - _pitch, -PI, PI) * 2.4 + gas * 0.55 + (1.1 if lift else 0.0), minf(delta * 4.5, 1.0))
@@ -366,6 +372,19 @@ func crash(thrown: Vector3, spin: float) -> void:
 	_shake = 1.0
 	_rise = velocity.y
 	figure.fall_off(thrown, global_basis.x * -spin)
+	fell.emit()
+
+
+func _on_landed(force: float) -> void:
+	if force > 1.5 and rider:
+		engine.hit("thud", force / 13.0)
+		Pad.rumble(0.0, force / 13.0, 0.12 + force * 0.012)
+
+
+func _on_fell() -> void:
+	engine.hit("thud", 1.0)
+	engine.hit("crash", 0.8)
+	Pad.rumble(0.6, 1.0, 0.45)
 
 
 ## The riderless bike lies down and slides to a stop.
@@ -493,12 +512,9 @@ func update_view(delta: float) -> void:
 	roost.color = Color(0.36, 0.22, 0.13).lerp(Color(0.10, 0.065, 0.04), smoothstep(0.1, 0.5, softness))
 	roost.initial_velocity_max = 4.0 + 6.0 * slip
 	var pace := clampf(absf(speed) / TOP_PATH, 0.0, 1.0)
-	# Five gears: the pitch climbs, then drops at each change. A slipping wheel revs.
-	var gear := pace * 5.0
-	var low := floorf(minf(gear, 4.0))
-	var revs := 0.72 + 0.13 * low + 0.72 * (gear - low) + 0.12 * _throttle
-	engine.pitch_scale = lerpf(engine.pitch_scale, revs + 0.45 * slip + (0.25 if not grounded else 0.0), minf(delta * 10.0, 1.0))
-	engine.volume_db = -15.0 + 7.0 * maxf(pace, slip * 0.8)
+	engine.update(self, _throttle, delta)
+	if rider and not crashed and slip > 0.3 and grounded:
+		Pad.rumble(0.35 * slip, 0.0, 0.1)
 	if rider:
 		_move_camera(delta, pace)
 

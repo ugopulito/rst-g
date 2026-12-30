@@ -1,6 +1,6 @@
 class_name Player
 extends CharacterBody3D
-## First-person explorer. Keys are read as physical keycodes (ZQSD on AZERTY).
+## First-person explorer. Keys and gamepad buttons are in the project input map.
 
 signal stepped(running: bool)
 signal looked
@@ -11,6 +11,8 @@ const FLY := 22.0
 const JUMP := 4.6
 const LIMIT := 488.0
 const EYE := 1.68
+## Turning speed of the right stick, in rad/s.
+const STICK := 2.8
 
 var flying := false
 ## Water depth at the feet, set by main.gd.
@@ -31,8 +33,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_ESCAPE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		elif event.physical_keycode == KEY_F and not riding:
-			flying = not flying
+	if event.is_action_pressed("fly") and not riding:
+		flying = not flying
+
+
+func _process(delta: float) -> void:
+	var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	if look == Vector2.ZERO:
+		return
+	# Finer near the centre of the stick.
+	look *= look.length() * STICK * delta
+	rotation.y -= look.x
+	camera.rotation.x = clampf(camera.rotation.x - look.y * 0.7, -1.5, 1.5)
+	looked.emit()
 
 
 ## Hands the body and the camera over to a vehicle, or takes them back.
@@ -49,13 +62,12 @@ func board(on: bool) -> void:
 func _physics_process(delta: float) -> void:
 	if riding:
 		return
-	var move := Vector3(
-		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), 0,
-		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))).normalized()
-	var running := Input.is_physical_key_pressed(KEY_SHIFT)
-	var jump := Input.is_physical_key_pressed(KEY_SPACE)
+	var stick := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var move := Vector3(stick.x, 0, stick.y)
+	var running := Input.is_action_pressed("run")
+	var jump := Input.is_action_pressed("jump")
 	if flying:
-		var rise := float(jump) - float(Input.is_physical_key_pressed(KEY_CTRL))
+		var rise := float(jump) - float(Input.is_action_pressed("fly_down"))
 		velocity = velocity.lerp((camera.global_basis * move + Vector3.UP * rise) * FLY * (2.5 if running else 1.0), minf(delta * 6.0, 1.0))
 	else:
 		var goal := basis * move * (RUN if running else WALK) * lerpf(1.0, 0.4, smoothstep(0.1, 1.2, water_depth))
