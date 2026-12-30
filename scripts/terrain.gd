@@ -9,9 +9,10 @@ const NEAR_RANGE := 110.0
 @export var outer_mesh: Mesh
 
 
-func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D) -> void:
+func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex: Texture2D) -> void:
 	material.set_shader_parameter("height_map", height_tex)
 	material.set_shader_parameter("mask_map", mask_tex)
+	material.set_shader_parameter("mud_map", mud_tex)
 	material.set_shader_parameter("pond", data.pond)
 	var fine := _chunk_mesh(1)
 	var coarse := _chunk_mesh(4)
@@ -36,6 +37,8 @@ func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D) -> void:
 	col.shape = shape
 	var body := StaticBody3D.new()
 	body.add_child(col)
+	# Own layer: the motorcycle reads the height map and only collides with props.
+	body.collision_layer = 2
 	add_child(body)
 
 

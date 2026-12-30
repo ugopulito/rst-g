@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://scripts/campfire.gd" id="campfire"]
 [ext_resource type="Script" path="res://scripts/soundscape.gd" id="soundscape"]
 [ext_resource type="PackedScene" path="res://scenes/motorcycle.tscn" id="moto"]
+[ext_resource type="Script" path="res://scripts/ground_deform.gd" id="deform"]
 [ext_resource type="Shader" path="res://shaders/water.gdshader" id="s_water"]
 [ext_resource type="Shader" path="res://shaders/flame.gdshader" id="s_flame"]
 [ext_resource type="Shader" path="res://shaders/terrain.gdshader" id="s_terrain"]
@@ -51,7 +52,8 @@ tonemap_mode = 4
 tonemap_exposure = 1.35
 tonemap_white = 6.0
 ssao_enabled = true
-ssao_radius = 1.4
+ssao_radius = 1.0
+ssao_intensity = 1.3
 glow_enabled = true
 glow_intensity = 0.35
 glow_bloom = 0.04
@@ -134,10 +136,14 @@ flame_material = SubResource("m_flame")
 [node name="Soundscape" type="Node" parent="."]
 script = ExtResource("soundscape")
 
+[node name="Tracks" type="MeshInstance3D" parent="."]
+script = ExtResource("deform")
+
 [node name="Motorcycle" parent="." instance=ExtResource("moto")]
 transform = Transform3D(-0.342, 0, 0.94, 0, 1, 0, -0.94, 0, -0.342, -3.6, 0, 12.6)
 
 [node name="Player" type="CharacterBody3D" parent="."]
+collision_mask = 3
 transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, 0, 0, 14)
 floor_max_angle = 0.9
 floor_snap_length = 0.4
@@ -161,7 +167,7 @@ offset_left = 20.0
 offset_top = 16.0
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
 theme_override_font_sizes/font_size = 15
-text = "ZQSD marcher ou conduire   Maj courir   Espace sauter ou freiner   E moto   F vol libre
+text = "ZQSD marcher ou conduire   Maj courir   Espace sauter ou freiner   E moto   C vue   F vol libre
 T changer l'heure   Échap souris   H masquer l'aide"
 
 [node name="Hint" type="Label" parent="HUD"]
@@ -202,3 +208,10 @@ grow_horizontal = 2
 grow_vertical = 0
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
 theme_override_font_sizes/font_size = 24
+
+[node name="Cover" type="ColorRect" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)

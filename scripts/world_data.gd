@@ -12,6 +12,8 @@ const STRIDE := 8
 @export var height: Image
 ## R grass density, G bare red soil, B canopy shade, A sandy path or riverbed.
 @export var mask: Image
+## Mud softness, 0 firm to 1 deep, same grid as the height map.
+@export var mud: Image
 ## Waterhole: centre x, water level, centre z, radius kept clear of trees.
 @export var pond: Vector4
 ## Item kind -> PackedFloat32Array, STRIDE floats per item.

@@ -1,7 +1,12 @@
 shader_type spatial;
 #include "ground.gdshaderinc"
+#include "deform.gdshaderinc"
 
 uniform bool outer = false;
+// Dense patch around the camera; the coarse chunks leave a hole for it.
+uniform bool patch_mesh = false;
+uniform sampler2D mud_map : filter_linear, repeat_disable;
+const float PATCH = 13.0;
 uniform sampler2D height_map : filter_nearest, repeat_disable;
 uniform sampler2D mask_map : filter_linear, repeat_disable;
 uniform sampler2D grass_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -20,9 +25,31 @@ float h_at(ivec2 p) {
 	return texelFetch(height_map, clamp(p, ivec2(0), ivec2(1023)), 0).r;
 }
 
+float smooth_ground(vec2 xz) {
+	vec2 f = clamp(xz + SIZE * 0.5 - 0.5, vec2(0.0), vec2(1022.0));
+	ivec2 i = ivec2(floor(f));
+	f -= vec2(i);
+	float a = h_at(i);
+	float b = h_at(i + ivec2(1, 0));
+	float c = h_at(i + ivec2(0, 1));
+	float d = h_at(i + ivec2(1, 1));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+vec3 normal_at(ivec2 p) {
+	return vec3(h_at(p - ivec2(1, 0)) - h_at(p + ivec2(1, 0)), 2.0, h_at(p - ivec2(0, 1)) - h_at(p + ivec2(0, 1)));
+}
+
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	if (!outer) {
+	if (patch_mesh) {
+		vec2 f = clamp(wpos.xz + SIZE * 0.5 - 0.5, vec2(0.0), vec2(1022.0));
+		ivec2 i = ivec2(floor(f));
+		f -= vec2(i);
+		wpos.y = smooth_ground(wpos.xz) + deform_at(wpos.xz).x + VERTEX.y;
+		VERTEX.y = wpos.y;
+		NORMAL = normalize(mix(mix(normal_at(i), normal_at(i + ivec2(1, 0)), f.x), mix(normal_at(i + ivec2(0, 1)), normal_at(i + ivec2(1, 1)), f.x), f.y));
+	} else if (!outer) {
 		ivec2 p = ivec2(round(wpos.xz + SIZE * 0.5 - 0.5));
 		// The mesh skirt stores its drop below the surface in VERTEX.y.
 		wpos.y = h_at(p) + VERTEX.y;
@@ -34,6 +61,10 @@ void vertex() {
 
 void fragment() {
 	vec2 xz = wpos.xz;
+	vec2 to_patch = abs(xz - patch_centre);
+	if (!patch_mesh && max(to_patch.x, to_patch.y) < PATCH - 0.25) {
+		discard;
+	}
 	vec4 m = outer ? vec4(0.75, 0.2, 0.3, 0.0) : texture(mask_map, (xz + SIZE * 0.5) / SIZE);
 	float dist = length(VERTEX);
 	float near = 1.0 - smoothstep(6.0, 45.0, dist);
@@ -69,15 +100,38 @@ void fragment() {
 	// Mud darkens and shines close to the water line.
 	float wet = (1.0 - smoothstep(0.04, 0.34, wpos.y - pond.y + (macro - 0.5) * 0.2)) * (1.0 - smoothstep(pond.w, pond.w + 9.0, distance(xz, pond.xz)));
 	col *= mix(vec3(1.0), vec3(0.42, 0.40, 0.38), wet);
+	// Tracks: slope, fresh earth, and mud with standing water in the hollows.
+	vec2 track = vec2(0.0);
+	vec3 wn = wnor;
+	float mud = 0.0;
+	float pool = 0.0;
+	if (!outer) {
+		track = deform_at(xz);
+		float e = DEFORM_CELL;
+		vec2 slope = vec2(deform_at(xz - vec2(e, 0.0)).x - deform_at(xz + vec2(e, 0.0)).x, deform_at(xz - vec2(0.0, e)).x - deform_at(xz + vec2(0.0, e)).x) / (2.0 * e);
+		wn = normalize(wnor / max(wnor.y, 0.1) + vec3(slope.x, 0.0, slope.y));
+		float detail = texture(macro_noise, xz / 5.3).r;
+		float soft = texture(mud_map, (xz + SIZE * 0.5) / SIZE).r;
+		mud = smoothstep(0.22, 0.62, soft + (detail - 0.5) * 0.7);
+		pool = smoothstep(0.60, 0.72, soft * 0.62 + (macro - 0.5) * 0.5 + (detail - 0.5) * 0.35 - track.x * 2.5) * mud;
+		float lum = dot(sand, vec3(0.45));
+		vec3 earth = mix(soil * vec3(0.62, 0.56, 0.52), vec3(0.115, 0.074, 0.046) * (0.55 + 2.2 * lum), mud);
+		col = mix(col, earth, max(mud, track.y * 0.85));
+		col = mix(col, vec3(0.075, 0.052, 0.034), pool * 0.8);
+		// Light barely reaches the bottom of a rut.
+		col *= 1.0 - 0.45 * smoothstep(0.0, 0.14, -track.x);
+		wn = normalize(mix(wn, vec3(0.0, 1.0, 0.0), pool * 0.9));
+		wet = max(wet, mud * 0.75);
+	}
 	ALBEDO = col * (0.82 + 0.36 * macro);
 	NORMAL_MAP = n;
-	NORMAL_MAP_DEPTH = mix(0.35, 1.1, near);
-	vec3 vn = normalize((VIEW_MATRIX * vec4(wnor, 0.0)).xyz);
+	NORMAL_MAP_DEPTH = mix(0.35, 1.1, near) * (1.0 - 0.95 * pool);
+	vec3 vn = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	NORMAL = vn;
-	TANGENT = normalize((VIEW_MATRIX * vec4(1.0, -wnor.x / max(wnor.y, 0.1), 0.0, 0.0)).xyz);
+	TANGENT = normalize((VIEW_MATRIX * vec4(1.0, -wn.x / max(wn.y, 0.1), 0.0, 0.0)).xyz);
 	BINORMAL = normalize(cross(TANGENT, vn));
-	ROUGHNESS = mix(0.95, 0.38, wet);
-	SPECULAR = mix(0.15, 0.45, wet);
+	ROUGHNESS = mix(mix(0.95, 0.38, wet), 0.06, pool);
+	SPECULAR = mix(0.15, 0.5, max(wet, pool));
 	AO = (1.0 - 0.62 * m.b) * mix(1.0, arm.r, 0.7 * w_soil * near) * mix(1.0, 0.72, near * m.r * (1.0 - w_soil));
 	AO_LIGHT_AFFECT = 0.25;
 }

@@ -48,9 +48,9 @@ void fragment() {
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
-	BACKLIGHT = translucency * COLOR.r;
+	BACKLIGHT = translucency * COLOR.r * 2.4;
 	ROUGHNESS = 0.62;
 	SPECULAR = 0.25;
-	AO = COLOR.r;
-	AO_LIGHT_AFFECT = 0.35;
+	AO = mix(0.6, 1.0, COLOR.r);
+	AO_LIGHT_AFFECT = 0.15;
 }

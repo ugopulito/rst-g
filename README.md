@@ -1,6 +1,6 @@
 # Savane
 
-Savane africaine explorable à pied, vue à la première personne. Godot 4.7 (GDScript, renderer GL Compatibility).
+Savane africaine explorable à pied, vue à la première personne. Godot 4.7 (GDScript, renderer Forward+, rendu à 67 % agrandi par FSR).
 Référence visuelle : « AFRICAN SAVANNA - Procedural Environment », Sylvain Lebeau (galerie Poly Haven).
 
 ## Lancer
@@ -13,7 +13,8 @@ Jouer sous Windows : `jouer.bat`, dans la copie `C:\Users\UGP\Savane` (Godot att
 tar -C ~/repos/rst-g --exclude=.git --exclude=.godot/shader_cache --exclude=.godot/editor -cf - . | tar -C /mnt/c/Users/UGP/Savane --no-same-permissions -xf -
 ```
 
- Rendu CPU possible sous WSL, pour des captures seulement (2 à 5 s par image).
+
+Mesures et captures : `tools/bench.gd`, lancé avec le Godot Windows sur cette copie. Au démarrage, l'écran reste noir environ 5 s : `main.gd` compile les shaders en visitant `WARM_VIEWS`, sinon la première apparition d'un objet bloque le jeu 1 à 7 s.
 
 ## Commandes
 
@@ -23,6 +24,7 @@ tar -C ~/repos/rst-g --exclude=.git --exclude=.godot/shader_cache --exclude=.god
 | Sauter | Espace |
 | Monter sur la moto / en descendre | E (à moins de 3 m / presque à l'arrêt) |
 | Conduire | Z gaz, S frein puis marche arrière, Q / D tourner, Espace frein fort |
+| Vue poursuite / vue pilote | C (sur la moto) |
 | Vol libre (monter / descendre) | F (Espace / Ctrl) |
 | Avancer l'heure | T : aube, midi, fin d'après-midi, coucher, nuit |
 | Aide / libérer la souris | H / Échap |
@@ -30,7 +32,7 @@ tar -C ~/repos/rst-g --exclude=.git --exclude=.godot/shader_cache --exclude=.god
 ## Structure
 
 - `scenes/main.tscn` : scène principale (environnement, soleil, terrain, décor, herbe, joueur, HUD).
-- `scripts/` : `terrain.gd` (relief et collision), `scatter.gd` (arbres, buissons, rochers), `grass_field.gd` (herbe autour de la caméra), `daylight.gd` (cycle jour/nuit, 24 min réelles par jour, réglable sur le nœud `Sun`), `waterhole.gd` (mare et reflets), `campfire.gd` (feu, allumé la nuit), `soundscape.gd` (ambiance et pas), `player.gd`, `motorcycle.gd` (conduite ; scène `scenes/motorcycle.tscn`), `world_data.gd` (format des données générées).
+- `scripts/` : `terrain.gd` (relief et collision), `scatter.gd` (arbres, buissons, rochers), `grass_field.gd` (herbe autour de la caméra), `daylight.gd` (cycle jour/nuit, 24 min réelles par jour, réglable sur le nœud `Sun`), `waterhole.gd` (mare et reflets), `campfire.gd` (feu, allumé la nuit), `soundscape.gd` (ambiance et pas), `player.gd`, `ground_deform.gd` (ornières : carte de 8 cm par point autour de la caméra, conservée pour la partie), `motorcycle.gd` (conduite, sauts, glisse, caméras ; scène `scenes/motorcycle.tscn`), `world_data.gd` (format des données générées).
 - `shaders/` : terrain, herbe, feuillage, objets, ciel ; `lod.gdshaderinc` gère les niveaux de détail.
 - `assets/generated/` : monde et végétation produits par `tools/bake_world.gd`. Ne pas éditer à la main.
 
@@ -47,6 +49,8 @@ godot --path . -s tools/capture.gd -- <dossier> nom:x,z,hauteur,lacet,tangage[,h
 
 ## Conventions
 
+- Circuit tout-terrain de 800 m (`LOOP` dans `bake_world.gd`) ; `WorldData.mud` donne la mollesse du sol, lue par le rendu, les ornières et la conduite.
+- Le terrain est sur la couche de collision 2 : la moto lit la carte de hauteur et ne heurte que la couche 1 (arbres, rochers).
 - Carte de 1024 m, 1 échantillon par mètre, centrée sur l'origine ; joueur limité à ±488 m.
 - Un `MultiMesh` = une allocation GPU : garder de grandes tuiles, sinon le chargement explose.
 - Modèles scannés : toujours simplifiés via `MODELS` dans `bake_world.gd` (60 à 110 k triangles à l'origine).

@@ -3,9 +3,11 @@ render_mode cull_disabled;
 // Tufts from a tiled MultiMesh that follows the camera; height, density and
 // colour are all read from the baked maps, so nothing is streamed by the CPU.
 #include "ground.gdshaderinc"
+#include "deform.gdshaderinc"
 
 global uniform vec3 view_pos;
 uniform sampler2D height_map : filter_nearest, repeat_disable;
+uniform sampler2D mud_map : filter_linear, repeat_disable;
 uniform sampler2D mask_map : filter_linear, repeat_disable;
 uniform float ring_begin = 0.0;
 uniform float ring_end = 30.0;
@@ -41,6 +43,7 @@ void vertex() {
 	if (ring_begin <= 0.0) {
 		grow *= 1.0 - smoothstep(ring_end - 5.0, ring_end, d + rnd * 3.0);
 	}
+	grow *= 1.0 - smoothstep(0.35, 0.7, textureLod(mud_map, (o.xz + SIZE * 0.5) / SIZE, 0.0).r);
 	// Patches of short and tall grass.
 	float tall = blade_height * mix(0.45, 1.35, smoothstep(0.35, 0.68, macro)) * mix(0.7, 1.25, rnd2);
 	float reed = 1.0 - smoothstep(pond.w - 4.0, pond.w + 4.0, distance(o.xz, pond.xz));
@@ -54,6 +57,9 @@ void vertex() {
 	w = mix(o, w, 0.35 + 0.65 * grow);
 	w.y = h_at(w.xz) - 0.02 + y;
 	w += lean;
+	// Crushed under the wheels.
+	vec2 track = deform_at(w.xz);
+	w.y += track.x - y * 0.85 * smoothstep(0.1, 0.5, track.y);
 	// Step aside around the walker.
 	vec2 away = w.xz - view_pos.xz;
 	float near = 1.0 - smoothstep(0.15, 0.7, length(away));

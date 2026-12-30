@@ -1,16 +1,24 @@
 class_name Motorcycle
 extends CharacterBody3D
-## Arcade motorcycle. A single speed along the heading; the visual model follows
-## the ground under both wheels and leans into the turns.
+## Arcade off-road motorcycle. The velocity is free from the heading, so the bike
+## slides on loose ground and flies off crests. The ground is read from the height
+## map and the ruts; the physics engine only handles trees and rocks.
 
-const POWER := 7.5
-const BRAKE := 13.0
+const POWER := 9.5
+const BRAKE := 12.0
 const REVERSE := 2.5
 ## Top speeds in m/s: on a path, then through the grass.
 const TOP_PATH := 27.0
-const TOP_GRASS := 18.0
-const GRAVITY := 14.0
+const TOP_GRASS := 20.0
+const GRAVITY := 12.5
 const REACH := 3.2
+## Suspension of the sprung mass: stiffness, damping, travel in metres.
+const SPRING := 190.0
+const DAMPING := 15.0
+const TRAVEL := 0.22
+## Gap under the tyres before the bike counts as flying, and fastest take-off.
+const DROOP := 0.17
+const MAX_RISE := 8.0
 ## Steering head axis, tilted back like the fork.
 const HEAD_AXIS := Vector3(0, 0.866, 0.5)
 
@@ -22,9 +30,28 @@ const HEAD_AXIS := Vector3(0, 0.866, 0.5)
 @export var eye := Vector3(0, 1.36, 0.34)
 
 var rider: Player
+var tracks: GroundDeform
+var _contacts: Array[Vector2] = [Vector2.INF, Vector2.INF]
 var speed := 0.0
 var steer := 0.0
 var lean := 0.0
+var grounded := true
+## Vertical speed of the last touchdown, read and cleared by the effects.
+var impact := 0.0
+## Rear wheel slipping over the ground, 0 to 1.
+var slip := 0.0
+var chase := true
+var softness := 0.0
+var _data: WorldData
+var _pitch := 0.0
+var _pitch_rate := 0.0
+## Vertical speed the bike would keep if the ground vanished.
+var _rise := 0.0
+var _sag := Vector2.ZERO
+var _sag_speed := Vector2.ZERO
+var _accel := 0.0
+var _shake := 0.0
+var _boom := 4.0
 ## Set by main.gd every frame.
 var grip_path := 0.0
 var water_depth := 0.0
@@ -40,6 +67,14 @@ var _fork_angle := 0.0
 @onready var wheel_front: Node3D = $Model/Fork/WheelFront
 @onready var wheel_rear: Node3D = $Model/WheelRear
 @onready var dust: CPUParticles3D = $Dust
+@onready var roost: CPUParticles3D = $Roost
+
+
+## Shows every effect once, to compile its shader.
+func warm_up() -> void:
+	dust.emitting = true
+	roost.emitting = true
+	lamp.visible = true
 
 
 func near(p: Vector3) -> bool:
@@ -68,7 +103,19 @@ func dismount() -> void:
 	p.board(false)
 
 
+func setup(data: WorldData, deform: GroundDeform) -> void:
+	_data = data
+	tracks = deform
+	global_position.y = _height(global_position.x, global_position.z)
+
+
+func _height(x: float, z: float) -> float:
+	return _data.height_at(x, z) + tracks.offset_at(x, z)
+
+
 func _physics_process(delta: float) -> void:
+	if _data == null:
+		return
 	var gas := 0.0
 	var turn := 0.0
 	var hand_brake := false
@@ -76,74 +123,177 @@ func _physics_process(delta: float) -> void:
 		gas = float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 		turn = float(Input.is_physical_key_pressed(KEY_A)) - float(Input.is_physical_key_pressed(KEY_D))
 		hand_brake = Input.is_physical_key_pressed(KEY_SPACE)
-	var top := lerpf(TOP_GRASS, TOP_PATH, grip_path) * lerpf(1.0, 0.2, smoothstep(0.1, 0.9, water_depth))
-	var forward := -global_basis.z
-	if gas > 0.0:
-		speed += POWER * (1.0 - clampf(speed / top, 0.0, 1.0)) * delta if speed >= 0.0 else BRAKE * delta
-	elif gas < 0.0:
-		speed = move_toward(speed, 0.0, BRAKE * delta) if speed > 0.05 else maxf(speed - REVERSE * delta, -REVERSE)
-	# Rolling resistance, engine braking and slopes.
-	speed = move_toward(speed, 0.0, (0.9 if rider else 6.0) * delta)
-	if speed > top:
-		speed = move_toward(speed, top, 9.0 * delta)
-	if hand_brake:
-		speed = move_toward(speed, 0.0, BRAKE * 1.2 * delta)
-	if is_on_floor() and absf(speed) > 0.5:
-		speed += 9.8 * get_floor_normal().dot(forward) * 0.6 * delta
+	steer = lerpf(steer, turn, minf(delta * 5.0, 1.0))
+	softness = tracks.softness(global_position.x, global_position.z)
 
-	steer = lerpf(steer, turn, minf(delta * 4.5, 1.0))
-	# Turning circle opens up with speed.
-	var rate := steer * clampf(speed / 4.0, -1.0, 1.0) * lerpf(1.7, 0.62, clampf(absf(speed) / TOP_PATH, 0.0, 1.0))
+	var forward := -global_basis.z
+	var side := global_basis.x
+	var flat := Vector3(velocity.x, 0, velocity.z)
+	speed = flat.dot(forward)
+	var drift := flat.dot(side)
+	var before := speed
+	var rate := 0.0
+	if grounded:
+		var top := lerpf(TOP_GRASS, TOP_PATH, grip_path) * lerpf(1.0, 0.62, softness) * lerpf(1.0, 0.2, smoothstep(0.1, 0.9, water_depth))
+		var hold := lerpf(1.0, 0.45, softness)
+		if gas > 0.0:
+			speed += POWER * lerpf(1.0, 0.75, softness) * (1.0 - clampf(speed / top, 0.0, 1.0)) * delta if speed >= 0.0 else BRAKE * delta
+		elif gas < 0.0:
+			speed = move_toward(speed, 0.0, BRAKE * hold * delta) if speed > 0.05 else maxf(speed - REVERSE * delta, -REVERSE)
+		speed = move_toward(speed, 0.0, (0.8 + 1.4 * softness if rider else 6.0) * delta)
+		if speed > top:
+			speed = move_toward(speed, top, 7.0 * delta)
+		if hand_brake:
+			speed = move_toward(speed, 0.0, BRAKE * 0.8 * hold * delta)
+		if absf(speed) > 0.5:
+			speed -= 9.8 * sin(_pitch) * 0.7 * delta
+		# Loose ground, a locked wheel or full throttle in a turn let the rear go.
+		var grip := lerpf(7.0, 2.6, softness) * (0.35 if hand_brake else 1.0) * (1.0 - 0.35 * absf(steer) * maxf(gas, 0.0))
+		drift *= exp(-grip * delta)
+		rate = steer * clampf(speed / 4.0, -1.0, 1.0) * lerpf(1.9, 0.75, clampf(absf(speed) / TOP_PATH, 0.0, 1.0)) * (1.35 if hand_brake else 1.0)
+		var spin := maxf(gas, 0.0) * (1.0 - clampf(speed / 9.0, 0.0, 1.0)) * lerpf(0.5, 1.0, softness)
+		slip = lerpf(slip, clampf(maxf(spin, absf(drift) / 5.0) + 0.35 * softness * maxf(gas, 0.0) + (0.5 if hand_brake and speed > 2.0 else 0.0), 0.0, 1.0), minf(delta * 8.0, 1.0))
+	else:
+		rate = steer * 0.7
+		slip = move_toward(slip, 0.0, delta * 3.0)
+	_accel = lerpf(_accel, (speed - before) / delta, minf(delta * 10.0, 1.0))
+	flat = forward * speed + side * drift
 	rotation.y += rate * delta
-	forward = -global_basis.z
-	velocity.x = forward.x * speed
-	velocity.z = forward.z * speed
-	velocity.y = velocity.y - GRAVITY * delta if not is_on_floor() else -0.5
+	velocity = Vector3(flat.x, velocity.y, flat.z)
+	_ride_ground(gas, delta)
 	move_and_slide()
-	# A tree or a rock stops the bike: keep only the speed that survived.
-	# Ground contacts are not walls, or every climb would brake the bike.
-	if is_on_wall():
-		speed = move_toward(speed, clampf(get_real_velocity().dot(forward), -absf(speed), absf(speed)), 60.0 * delta)
+	# A trunk or a rock takes the speed that did not turn into movement.
+	if get_slide_collision_count() > 0:
+		var real := get_real_velocity()
+		velocity.x = clampf(real.x, -absf(velocity.x), absf(velocity.x))
+		velocity.z = clampf(real.z, -absf(velocity.z), absf(velocity.z))
 	position.x = clampf(position.x, -Player.LIMIT, Player.LIMIT)
 	position.z = clampf(position.z, -Player.LIMIT, Player.LIMIT)
-	lean = lerpf(lean, clampf(rate * speed / 9.8, -0.62, 0.62), minf(delta * 5.0, 1.0))
+	lean = lerpf(lean, clampf(rate * speed / 9.8 + drift * 0.05, -0.75, 0.75), minf(delta * 6.0, 1.0))
+	_suspension(delta)
+
+
+## Vertical motion: the wheels follow the ground until it falls away faster than
+## gravity pulls, then the bike flies.
+func _ride_ground(gas: float, delta: float) -> void:
+	var f := -global_basis.z
+	var next := global_position + velocity * delta
+	var hf := _height(next.x + f.x * front_axle, next.z + f.z * front_axle)
+	var hr := _height(next.x - f.x * rear_axle, next.z - f.z * rear_axle)
+	var ground := maxf((hf + hr) * 0.5, _height(next.x, next.z) - 0.15)
+	var slope := atan2(hf - hr, front_axle + rear_axle)
+	var climb := (ground - global_position.y) / delta
+	var gap := global_position.y + (_rise - GRAVITY * delta) * delta - ground
+	if gap <= 0.0:
+		if not grounded:
+			impact = maxf(sin(slope) * speed - _rise, 0.0)
+			_sag_speed -= Vector2.ONE * minf(impact * 0.55, 4.5)
+			_shake = clampf(impact / 9.0, 0.0, 1.0)
+		grounded = true
+		# Smoothed, so that a pebble does not launch the bike but a ramp does.
+		_rise = clampf(lerpf(_rise, climb, 1.0 - exp(-22.0 * delta)), -20.0, MAX_RISE)
+		velocity.y = climb
+		# A wall of earth cannot be climbed at full speed.
+		var steep := climb / maxf(absf(speed), 1.0)
+		if steep > 1.1:
+			velocity.x *= 0.9
+			velocity.z *= 0.9
+	else:
+		# Within the droop of the suspension the tyres still touch.
+		if gap > DROOP:
+			grounded = false
+		_rise -= GRAVITY * delta
+		velocity.y = _rise
+	if grounded:
+		_pitch_rate = lerpf(_pitch_rate, clampf((slope - _pitch) * 16.0, -5.0, 5.0), minf(delta * 30.0, 1.0))
+	else:
+		# In the air: throttle lifts the nose, brake drops it, and it follows the arc.
+		var arc := atan2(velocity.y, maxf(absf(speed), 4.0)) * 0.55
+		_pitch_rate = lerpf(_pitch_rate, (arc - _pitch) * 1.6 + gas * 0.55, minf(delta * 3.0, 1.0))
+	_pitch = clampf(_pitch + _pitch_rate * delta, -1.1, 1.1)
+
+
+## Front (x) and rear (y) travel, pushed by bumps, throttle and brakes.
+func _suspension(delta: float) -> void:
+	var load := Vector2(_accel, -_accel) * 0.006 - Vector2.ONE * absf(lean) * 0.05
+	if not grounded:
+		load = Vector2.ONE * 0.09
+	_sag_speed += ((load - _sag) * SPRING - _sag_speed * DAMPING) * delta
+	_sag = (_sag + _sag_speed * delta).clampf(-TRAVEL, 0.1)
 
 
 ## Places the model on the ground, moves the rider and the effects.
-func update_view(data: WorldData, delta: float) -> void:
+func update_view(delta: float) -> void:
 	var f := -global_basis.z
 	var p := global_position
-	var hf := data.height_at(p.x + f.x * front_axle, p.z + f.z * front_axle)
-	var hr := data.height_at(p.x - f.x * rear_axle, p.z - f.z * rear_axle)
-	var pitch := atan2(hf - hr, front_axle + rear_axle)
-	var stand := 0.0 if rider else 0.2
-	if not is_on_floor():
-		pitch = model.rotation.x
-	model.rotation.x = lerp_angle(model.rotation.x, pitch, minf(delta * 12.0, 1.0))
-	model.rotation.z = lerp_angle(model.rotation.z, lean + stand, minf(delta * 8.0, 1.0))
-	model.position.y = lerpf(model.position.y, maxf((hf + hr) * 0.5 - p.y, -0.4) if is_on_floor() else 0.0, minf(delta * 14.0, 1.0))
+	if grounded:
+		_print_wheels(Vector2(p.x + f.x * front_axle, p.z + f.z * front_axle), Vector2(p.x - f.x * rear_axle, p.z - f.z * rear_axle))
+	else:
+		_contacts = [Vector2.INF, Vector2.INF]
+	model.rotation = Vector3(_pitch + (_sag.x - _sag.y) / (front_axle + rear_axle) * 0.7, 0, lean + (0.0 if rider else 0.2))
+	model.position.y = (_sag.x + _sag.y) * 0.5
 	_animate(delta)
 	lamp.visible = rider != null and night > 0.15
-	dust.emitting = absf(speed) > 4.0 and is_on_floor() and water_depth < 0.02
+	var dry := 1.0 - smoothstep(0.1, 0.5, softness)
+	dust.emitting = grounded and dry > 0.3 and water_depth < 0.02 and (absf(speed) > 4.0 or slip > 0.3)
+	dust.color = Color.WHITE.lerp(Color(0.12, 0.14, 0.2), night)
+	roost.emitting = grounded and water_depth < 0.4 and slip > 0.22 and rider != null
+	roost.color = Color(0.36, 0.22, 0.13).lerp(Color(0.10, 0.065, 0.04), smoothstep(0.1, 0.5, softness))
+	roost.initial_velocity_max = 4.0 + 6.0 * slip
 	var pace := clampf(absf(speed) / TOP_PATH, 0.0, 1.0)
-	# Three gears: the pitch climbs, then drops at each change.
+	# Three gears: the pitch climbs, then drops at each change. A slipping wheel revs.
 	var gear := pace * 3.0
-	engine.pitch_scale = 0.62 + 0.35 * floorf(minf(gear, 2.0)) * 0.6 + 0.75 * (gear - floorf(minf(gear, 2.0)))
-	engine.volume_db = -15.0 + 7.0 * pace
-	if not rider:
-		return
+	var revs := 0.62 + 0.21 * floorf(minf(gear, 2.0)) + 0.75 * (gear - floorf(minf(gear, 2.0)))
+	engine.pitch_scale = lerpf(engine.pitch_scale, revs + 0.45 * slip + (0.25 if not grounded else 0.0), minf(delta * 10.0, 1.0))
+	engine.volume_db = -15.0 + 7.0 * maxf(pace, slip * 0.8)
+	if rider:
+		_move_camera(delta, pace)
+
+
+func _move_camera(delta: float, pace: float) -> void:
 	var yaw := rotation.y
-	rider.rotation.y += wrapf(yaw - _last_yaw, -PI, PI)
-	_last_yaw = yaw
-	# The view drifts back to the road when the mouse rests.
+	# Half way between the heading and the actual travel, so slides are visible.
+	if chase and speed > 3.0:
+		yaw = lerp_angle(yaw, atan2(-velocity.x, -velocity.z), 0.5)
 	_idle_look += delta
-	if absf(speed) > 3.0 and _idle_look > 1.2:
-		rider.rotation.y = lerp_angle(rider.rotation.y, yaw, minf(delta * 2.0, 1.0))
+	if chase:
+		if _idle_look > 1.0:
+			rider.rotation.y = lerp_angle(rider.rotation.y, yaw, 1.0 - exp(-delta * lerpf(2.0, 5.5, pace)))
+			rider.camera.rotation.x = lerpf(rider.camera.rotation.x, clampf(_pitch * 0.35, -0.3, 0.3) - 0.16, 1.0 - exp(-delta * 3.0))
+	else:
+		rider.rotation.y += wrapf(rotation.y - _last_yaw, -PI, PI)
+		if absf(speed) > 3.0 and _idle_look > 1.2:
+			rider.rotation.y = lerp_angle(rider.rotation.y, yaw, minf(delta * 2.0, 1.0))
+	_last_yaw = rotation.y
 	rider.velocity = velocity
-	rider.global_position = p
-	rider.camera.global_position = model.global_transform * eye + Vector3.UP * 0.012 * sin(Time.get_ticks_msec() * 0.03) * pace
-	rider.camera.rotation.z = lean * 0.45
-	rider.camera.fov = lerpf(rider.camera.fov, 68.0 + 16.0 * pace, minf(delta * 4.0, 1.0))
+	rider.global_position = global_position
+	_shake = move_toward(_shake, 0.0, delta * 2.2)
+	var t := Time.get_ticks_msec() * 0.001
+	var rattle := Vector3(sin(t * 47.0), sin(t * 61.0 + 1.0), sin(t * 53.0 + 2.0)) * (0.06 * _shake * _shake + 0.006 * pace * float(grounded))
+	var cam := rider.camera
+	if chase:
+		_boom = lerpf(_boom, 3.6 + 1.3 * pace, minf(delta * 3.0, 1.0))
+		var target := global_position + Vector3.UP * 1.25
+		var eye_pos := target + cam.global_basis.z * _boom + cam.global_basis.x * 0.25
+		eye_pos.y = maxf(eye_pos.y, _data.height_at(eye_pos.x, eye_pos.z) + 0.45)
+		cam.global_position = eye_pos + rattle
+		cam.rotation.z = lean * 0.10
+	else:
+		cam.global_position = model.global_transform * eye + rattle * 0.6
+		cam.rotation.z = lean * 0.45
+	cam.fov = lerpf(cam.fov, 66.0 + 18.0 * pace, minf(delta * 4.0, 1.0))
+
+
+## Presses both tyres into the ground.
+func _print_wheels(front: Vector2, rear: Vector2) -> void:
+	var bite := slip
+	var now: Array[Vector2] = [front, rear]
+	for k in 2:
+		if _contacts[k] == Vector2.INF:
+			_contacts[k] = now[k]
+		elif _contacts[k].distance_squared_to(now[k]) > 0.0016:
+			tracks.roll(_contacts[k], now[k], 0.11, bite if k == 1 else bite * 0.4)
+			_contacts[k] = now[k]
 
 
 func looked() -> void:
@@ -153,7 +303,7 @@ func looked() -> void:
 func _animate(delta: float) -> void:
 	var spin := -speed / wheel_radius * delta
 	wheel_front.rotate_object_local(Vector3.RIGHT, spin)
-	wheel_rear.rotate_object_local(Vector3.RIGHT, spin)
+	wheel_rear.rotate_object_local(Vector3.RIGHT, spin - slip * 25.0 * delta)
 	var angle := (steer if rider else 0.45) * lerpf(0.5, 0.10, clampf(absf(speed) / 12.0, 0.0, 1.0))
 	_fork_angle = lerpf(_fork_angle, angle, minf(delta * 8.0, 1.0))
 	fork.basis = Basis(HEAD_AXIS, _fork_angle)

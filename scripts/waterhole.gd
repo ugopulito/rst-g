@@ -38,9 +38,10 @@ func depth_at(p: Vector3, ground: float) -> float:
 	return maxf(_level - ground, 0.0)
 
 
-func update_mirror(cam: Camera3D) -> void:
+## force: render the mirror even from afar, to compile its shaders at start-up.
+func update_mirror(cam: Camera3D, force := false) -> void:
 	var away := Vector2(cam.global_position.x - position.x, cam.global_position.z - position.z).length()
-	var on := away < MIRROR_RANGE and cam.global_position.y > _level
+	var on := force or (away < MIRROR_RANGE and cam.global_position.y > _level)
 	material.set_shader_parameter("mirror_mix", 1.0 - smoothstep(MIRROR_RANGE * 0.7, MIRROR_RANGE, away) if on else 0.0)
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	if not on:

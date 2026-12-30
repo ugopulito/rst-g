@@ -13,14 +13,18 @@ const RINGS := [
 
 @export var material: ShaderMaterial
 
+var materials: Array[ShaderMaterial] = []
 
-func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D) -> void:
+
+func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex: Texture2D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
 	for ring: Array in RINGS:
 		var mat: ShaderMaterial = material.duplicate()
 		mat.set_shader_parameter("height_map", height_tex)
 		mat.set_shader_parameter("mask_map", mask_tex)
+		mat.set_shader_parameter("mud_map", mud_tex)
+		materials.append(mat)
 		mat.set_shader_parameter("pond", data.pond)
 		mat.set_shader_parameter("ring_begin", ring[2])
 		mat.set_shader_parameter("ring_end", ring[3])

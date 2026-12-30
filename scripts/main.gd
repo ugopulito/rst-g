@@ -3,12 +3,25 @@ extends Node3D
 
 const DATA: WorldData = preload("res://assets/generated/world.res")
 
+## Views drawn behind the black cover, so shaders compile before the ride starts:
+## x, z, yaw in degrees, a few frames each.
+const WARM_VIEWS: Array[Vector3] = [
+	Vector3(0, 14, 60), Vector3(-10, 6, 100), Vector3(-15, -20, 45), Vector3(-15, -20, 200), Vector3(-45, -5, 60),
+	Vector3(52, 107, -90), Vector3(52, 107, 90), Vector3(-140, 14, 0), Vector3(-160, -150, 45), Vector3(140, 40, 180),
+]
+const WARM_FRAMES := 3
+
+var _frames := 0
+var _scout := Camera3D.new()
+
+@onready var cover: ColorRect = $HUD/Cover
 @onready var player: Player = $Player
 @onready var grass: GrassField = $Grass
 @onready var daylight: Daylight = $Sun
 @onready var water: Waterhole = $Waterhole
 @onready var fire: Campfire = $Campfire
 @onready var sound: Soundscape = $Soundscape
+@onready var tracks: GroundDeform = $Tracks
 @onready var moto: Motorcycle = $Motorcycle
 @onready var hint: Label = $HUD/Hint
 @onready var gauge: Label = $HUD/Gauge
@@ -19,32 +32,56 @@ const DATA: WorldData = preload("res://assets/generated/world.res")
 func _ready() -> void:
 	var height_tex := ImageTexture.create_from_image(DATA.height)
 	var mask_tex := ImageTexture.create_from_image(DATA.mask)
-	($Terrain as Terrain).build(DATA, height_tex, mask_tex)
+	var mud_tex := ImageTexture.create_from_image(DATA.mud)
+	var terrain: Terrain = $Terrain
+	terrain.build(DATA, height_tex, mask_tex, mud_tex)
 	($Scatter as Scatter).build(DATA)
-	grass.build(DATA, height_tex, mask_tex)
+	grass.build(DATA, height_tex, mask_tex, mud_tex)
+	tracks.build(DATA, terrain.material, grass.materials)
 	water.build(DATA, height_tex)
 	fire.build(DATA)
 	player.stepped.connect(_on_step)
 	player.looked.connect(moto.looked)
-	moto.position.y = DATA.height_at(moto.position.x, moto.position.z) + 0.05
+	moto.setup(DATA, tracks)
 	player.position.y = DATA.height_at(player.position.x, player.position.z) + 0.1
 
 
 func _process(delta: float) -> void:
 	_drive(delta)
+	if _scout:
+		_warm_up()
 	var eye := get_viewport().get_camera_3d()
 	var cam := eye.global_position
 	RenderingServer.global_shader_parameter_set("view_pos", cam)
 	grass.follow(cam)
+	tracks.follow(cam)
 	var feet := player.global_position
 	var ground := DATA.height_at(feet.x, feet.z)
 	player.water_depth = water.depth_at(feet, ground) if feet.y < DATA.pond.y else 0.0
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
 	water.set_wader(feet, minf(speed / Player.WALK, 1.5) if player.water_depth > 0.02 else 0.0)
-	water.update_mirror(eye)
+	water.update_mirror(eye, _scout != null)
 	water.material.set_shader_parameter("sky_tint", daylight.sky_colour)
 	fire.burn(daylight.night, delta)
 	sound.mix(daylight.hour, daylight.night, cam.y - ground)
+
+
+func _warm_up() -> void:
+	if _frames == 0:
+		add_child(_scout)
+		_scout.make_current()
+	var k := _frames / WARM_FRAMES
+	_frames += 1
+	if k >= WARM_VIEWS.size():
+		_scout.queue_free()
+		_scout = null
+		player.camera.make_current()
+		create_tween().tween_property(cover, "modulate:a", 0.0, 0.8)
+		return
+	moto.warm_up()
+	var v := WARM_VIEWS[k]
+	_scout.global_position = Vector3(v.x, DATA.height_at(v.x, v.y) + 2.0, v.y)
+	_scout.rotation_degrees = Vector3(0, v.z, 0)
 
 
 ## Feeds the motorcycle with the ground under it and shows its prompts.
@@ -54,7 +91,7 @@ func _drive(delta: float) -> void:
 	moto.grip_path = clampf(maxf(m.a, m.g * 0.7), 0.0, 1.0)
 	moto.water_depth = water.depth_at(p, DATA.height_at(p.x, p.z))
 	moto.night = daylight.night
-	moto.update_view(DATA, delta)
+	moto.update_view(delta)
 	hint.visible = not player.riding and not player.flying and moto.near(player.global_position)
 	gauge.visible = player.riding
 	gauge.text = "%d km/h" % roundi(absf(moto.speed) * 3.6)
@@ -83,6 +120,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					_say("Ralentis pour descendre")
 			elif hint.visible:
 				moto.mount(player)
+		KEY_C when player.riding:
+			moto.chase = not moto.chase
 		KEY_F when not player.riding:
 			_say("Vol libre" if not player.flying else "À pied")
 		KEY_H:

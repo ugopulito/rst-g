@@ -21,6 +21,13 @@ const TRAILS := [
 	[Vector2(0, 30), Vector2(20, 110), Vector2(50, 190), Vector2(65, 230)],
 	[Vector2(-15, -40), Vector2(-38, -34), Vector2(-60, -26)],
 ]
+## Closed dirt circuit, smoothed by a spline.
+const LOOP: Array[Vector2] = [
+	Vector2(2, -12), Vector2(50, -40), Vector2(108, -26), Vector2(152, 22), Vector2(128, 78), Vector2(74, 92),
+	Vector2(22, 128), Vector2(-46, 122), Vector2(-112, 78), Vector2(-142, 14), Vector2(-112, -50), Vector2(-50, -62),
+]
+## Half width of the circuit, then of its shoulders.
+const LOOP_WIDTH := Vector2(2.3, 5.5)
 ## Acacia variants: seed, height, crown radius, pads, trunk ratio.
 const ACACIAS := [
 	[11, 7.6, 6.6, 54, 0.26], [23, 8.6, 7.4, 62, 0.30], [35, 6.6, 6.0, 46, 0.20],
@@ -50,6 +57,13 @@ var rows_m: Array[PackedByteArray] = []
 var data := WorldData.new()
 var shade := PackedFloat32Array()
 var pond_level := 0.0
+## Distance to the circuit and distance run along it, per map sample.
+var loop_dist := PackedFloat32Array()
+var loop_run := PackedFloat32Array()
+var loop_length := 0.0
+var rows_w: Array[PackedByteArray] = []
+var n_gully := _noise(7, 1.0 / 150.0, 2)
+var n_wet := _noise(8, 1.0 / 60.0, 2)
 
 
 func _noise(s: int, freq: float, oct: int) -> FastNoiseLite:
@@ -71,6 +85,46 @@ func trail_dist(x: float, z: float) -> float:
 		for k in t.size() - 1:
 			best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, t[k], t[k + 1])))
 	return best
+
+
+## Splats the circuit into the distance fields, half a metre at a time.
+func _trace_loop() -> void:
+	loop_dist.resize(SIZE * SIZE)
+	loop_dist.fill(99.0)
+	loop_run.resize(SIZE * SIZE)
+	var n := LOOP.size()
+	var last := LOOP[0]
+	for k in n:
+		var steps := int(LOOP[k].distance_to(LOOP[(k + 1) % n]) * 1.6)
+		for t in steps:
+			var p := LOOP[k].cubic_interpolate(LOOP[(k + 1) % n], LOOP[(k + n - 1) % n], LOOP[(k + 2) % n], t / float(steps))
+			loop_length += p.distance_to(last)
+			last = p
+			for j in range(int(p.y - ORIGIN) - 22, int(p.y - ORIGIN) + 23):
+				for i in range(int(p.x - ORIGIN) - 22, int(p.x - ORIGIN) + 23):
+					var d := p.distance_to(Vector2(i + ORIGIN, j + ORIGIN))
+					if d < loop_dist[j * SIZE + i]:
+						loop_dist[j * SIZE + i] = d
+						loop_run[j * SIZE + i] = loop_length
+
+
+func circuit(x: float, z: float) -> float:
+	return loop_dist[clampi(roundi(z - ORIGIN), 0, SIZE - 1) * SIZE + clampi(roundi(x - ORIGIN), 0, SIZE - 1)]
+
+
+## Jumps, whoops and rollers along the circuit.
+func circuit_profile(run: float) -> float:
+	var lap := fposmod(run, 118.0)
+	var h := 0.0
+	if lap > 40.0 and lap < 50.0:
+		h = 1.55 * smoothstep(40.0, 50.0, lap)
+	elif lap >= 50.0 and lap < 54.0:
+		h = 1.55 * (1.0 - smoothstep(50.0, 54.0, lap))
+	elif lap > 62.0 and lap < 74.0:
+		h = 0.9 * sin((lap - 62.0) / 12.0 * PI)
+	elif lap > 84.0 and lap < 112.0:
+		h = 0.30 * (0.5 - 0.5 * cos((lap - 84.0) / 7.0 * TAU))
+	return h
 
 
 func kopje(x: float, z: float) -> float:
@@ -95,8 +149,11 @@ func height(x: float, z: float) -> float:
 
 
 func raw_height(x: float, z: float) -> float:
-	var h := n_hill.get_noise_2d(x, z) * 9.0 + n_mid.get_noise_2d(x, z) * 1.7 + n_small.get_noise_2d(x, z) * 0.16
+	var h := n_hill.get_noise_2d(x, z) * 17.0 + n_mid.get_noise_2d(x, z) * 2.6 + n_small.get_noise_2d(x, z) * 0.16
 	h += kopje(x, z)
+	# Erosion gullies, dry and steep.
+	var g := 1.0 - absf(n_gully.get_noise_2d(x, z)) * 2.0
+	h -= smoothstep(5.0, 21.0, circuit(x, z)) * 3.4 * smoothstep(0.86, 0.985, g) * smoothstep(0.05, 0.3, n_wet.get_noise_2d(z * 0.6, x * 0.6) + 0.12)
 	var r := river_dist(x, z)
 	h -= 2.3 * (1.0 - smoothstep(4.0, 15.0, r + n_small.get_noise_2d(x, z) * 2.5))
 	var far := Vector2(x, z).length()
@@ -109,13 +166,23 @@ func raw_height(x: float, z: float) -> float:
 func _row(j: int) -> void:
 	var hr := PackedFloat32Array()
 	var mr := PackedByteArray()
+	var wr := PackedByteArray()
+	wr.resize(SIZE)
 	hr.resize(SIZE)
 	mr.resize(SIZE * 4)
 	var z := ORIGIN + j
 	for i in SIZE:
 		var x := ORIGIN + i
 		hr[i] = height(x, z)
-		var trail := 1.0 - smoothstep(0.9, 2.6, trail_dist(x, z))
+		var ld := loop_dist[j * SIZE + i]
+		var on_loop := 1.0 - smoothstep(LOOP_WIDTH.x, LOOP_WIDTH.y, ld)
+		var wet := 0.0
+		if ld < 9.0:
+			var run := loop_run[j * SIZE + i]
+			# Mud where the ground stays damp, never on the take-offs.
+			wet = smoothstep(-0.05, 0.22, n_wet.get_noise_2d(x, z)) * (1.0 - smoothstep(1.4, 4.2, ld)) * smoothstep(0.0, 0.5, 0.6 - circuit_profile(run))
+			hr[i] += circuit_profile(run) * (1.0 - smoothstep(2.2, 5.0, ld)) + 0.35 * smoothstep(2.4, 3.6, ld) * (1.0 - smoothstep(3.6, 6.5, ld)) - 0.18 * wet
+		var trail := maxf(1.0 - smoothstep(0.9, 2.6, trail_dist(x, z)), on_loop)
 		var sand := 1.0 - smoothstep(4.0, 9.0, river_dist(x, z) + n_small.get_noise_2d(x, z) * 3.0)
 		var bare := smoothstep(0.17, 0.46, n_patch.get_noise_2d(x, z) + 0.25 * n_small.get_noise_2d(x, z))
 		var rocky := smoothstep(3.0, 9.0, kopje(x, z))
@@ -126,16 +193,21 @@ func _row(j: int) -> void:
 		var shore := (1.0 - smoothstep(0.12, 0.42, above + n_small.get_noise_2d(x, z) * 0.15)) * (1.0 - smoothstep(24.0, 32.0, pd))
 		sand = maxf(sand, shore)
 		grass = lerpf(grass, 1.0, (1.0 - smoothstep(26.0, 36.0, pd)) * 0.7) * (1.0 - shore) * smoothstep(1.6, 3.2, CAMP.distance_to(Vector2(x, z)))
+		wet = maxf(wet, shore * 0.9)
+		wet = maxf(wet, (1.0 - smoothstep(2.0, 7.0, river_dist(x, z))) * smoothstep(0.0, 0.25, n_wet.get_noise_2d(x * 1.7, z * 1.7)))
+		wr[i] = int(255.0 * clampf(wet, 0.0, 1.0))
 		mr[i * 4] = int(255.0 * clampf(grass * (0.75 + 0.5 * n_mid.get_noise_2d(z, x)), 0, 1))
 		mr[i * 4 + 1] = int(255.0 * clampf(maxf(bare, rocky * 0.7), 0, 1))
 		mr[i * 4 + 3] = int(255.0 * maxf(trail * 0.85, sand))
 	rows_h[j] = hr
 	rows_m[j] = mr
+	rows_w[j] = wr
 
 
 func _initialize() -> void:
 	var t0 := Time.get_ticks_msec()
 	rng.seed = SEED
+	_trace_loop()
 	pond_level = raw_height(POND.x, POND.y)
 	data.pond = Vector4(POND.x, pond_level, POND.y, POND_CLEAR)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
@@ -153,14 +225,19 @@ func _initialize() -> void:
 func _bake_maps() -> void:
 	rows_h.resize(SIZE)
 	rows_m.resize(SIZE)
+	rows_w.resize(SIZE)
+	print("circuit ", roundi(loop_length), " m")
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_row, SIZE))
 	var hb := PackedByteArray()
 	var mb := PackedByteArray()
+	var wb := PackedByteArray()
 	for j in SIZE:
 		hb.append_array(rows_h[j].to_byte_array())
 		mb.append_array(rows_m[j])
+		wb.append_array(rows_w[j])
 	data.height = Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RF, hb)
 	data.mask = Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RGBA8, mb)
+	data.mud = Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_R8, wb)
 	shade.resize(SIZE * SIZE)
 
 
@@ -170,6 +247,8 @@ func _mask(x: float, z: float) -> Color:
 
 func _put(kind: String, x: float, z: float, scale: float, variant: int, sink := 0.0, tilt := 0.0) -> void:
 	if POND.distance_to(Vector2(x, z)) < POND_CLEAR and kind != "stone" or CAMP.distance_to(Vector2(x, z)) < 4.0:
+		return
+	if circuit(x, z) < {"stone": 0.0, "branch": 3.0, "bush": 4.0}.get(kind, 5.0) and maxf(absf(x), absf(z)) < 510.0:
 		return
 	var y := data.height_at(x, z) if maxf(absf(x), absf(z)) < 510.0 else height(x, z)
 	# Fetch, append, store back: packed arrays are values in dictionaries.
@@ -192,7 +271,7 @@ func _scatter() -> void:
 	var grid := {}
 	var try_tree := func(x: float, z: float, variant: int, scale: float) -> bool:
 		var r: float = ACACIAS[variant][2] * scale
-		if POND.distance_to(Vector2(x, z)) < POND_CLEAR + 3.0 or CAMP.distance_to(Vector2(x, z)) < 6.0:
+		if POND.distance_to(Vector2(x, z)) < POND_CLEAR + 3.0 or CAMP.distance_to(Vector2(x, z)) < 6.0 or circuit(x, z) < 5.5:
 			return false
 		var cell := Vector2i(floori(x / 16.0), floori(z / 16.0))
 		for dz in [-1, 0, 1]:
