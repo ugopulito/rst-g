@@ -29,6 +29,11 @@ var _roll := 0.0
 var _bounce := 0.0
 var _bounce_speed := 0.0
 var _rough := 0.0
+## Fall: a doll of points joined by rods, in world space.
+var _p := PackedVector3Array()
+var _old := PackedVector3Array()
+var _rods := []
+var _seat := Transform3D.IDENTITY
 
 
 func _ready() -> void:
@@ -181,3 +186,112 @@ func _leg(k: String, s: float, hip: Vector3, pelvis: Basis, peg: Node3D, out: fl
 	var toes := Vector3(s * (0.10 + 0.15 * out), -0.06 + 0.40 * out - 0.05 * _hang, 1.0).normalized()
 	var turn := _turn(Vector3(0, 0, 1), Vector3(0, 1, 0), toes, Vector3(0, 1, 0))
 	_put("foot" + k, Transform3D(turn * _rest["foot" + k].basis, tip))
+
+
+# --- Falls --------------------------------------------------------------------
+
+const DOLL: Array[String] = ["hips", "neck", "head", "armL", "armR", "foreL", "foreR", "handL", "handR", "thighL", "thighR", "shinL", "shinR", "footL", "footR"]
+const RODS := [[0, 1], [3, 4], [9, 10], [0, 9], [0, 10], [1, 3], [1, 4], [3, 9], [4, 10], [3, 10], [4, 9], [0, 3], [0, 4], [1, 9], [1, 10],
+	[1, 2], [2, 3], [2, 4], [2, 0], [3, 5], [5, 7], [4, 6], [6, 8], [9, 11], [11, 13], [10, 12], [12, 14]]
+## Joints that never fold flat: pairs and shortest distance.
+const APART := [[3, 7, 0.24], [4, 8, 0.24], [9, 13, 0.40], [10, 14, 0.40], [11, 12, 0.16], [13, 14, 0.16], [7, 0, 0.22], [8, 0, 0.22], [11, 1, 0.42], [12, 1, 0.42]]
+
+
+## Lets go of the bike with a velocity and a rotation (world axis times rad/s).
+func fall_off(velocity: Vector3, spin: Vector3) -> void:
+	_seat = transform
+	var place := global_transform
+	_p.resize(DOLL.size())
+	_old.resize(DOLL.size())
+	for i in DOLL.size():
+		_p[i] = place * _skeleton.get_bone_global_pose(_ids[DOLL[i]]).origin
+	_rods.clear()
+	for r: Array in RODS:
+		_rods.append([r[0], r[1], _rest[DOLL[r[0]]].origin.distance_to(_rest[DOLL[r[1]]].origin)])
+	var c := _p[0]
+	for i in _p.size():
+		_old[i] = _p[i] - (velocity + spin.cross(_p[i] - c) + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))) / 120.0
+	top_level = true
+	global_transform = place
+
+
+func climb_on() -> void:
+	top_level = false
+	transform = _seat
+
+
+func centre() -> Vector3:
+	return _p[0] if top_level else global_position
+
+
+## One 1/120 s step: motion, rods, then ground and obstacles.
+func tumble(delta: float, height: Callable, space: PhysicsDirectSpaceState3D) -> void:
+	for i in _p.size():
+		var v := (_p[i] - _old[i]) * 0.9985
+		_old[i] = _p[i]
+		_p[i] += v + Vector3.DOWN * 9.8 * delta * delta
+	for _k in 5:
+		for r: Array in _rods:
+			_pull(r[0], r[1], r[2])
+		for r: Array in APART:
+			if _p[r[0]].distance_to(_p[r[1]]) < r[2]:
+				_pull(r[0], r[1], r[2])
+	for i in _p.size():
+		var size := 0.17 if i == 2 else 0.13 if i < 5 or i == 9 or i == 10 else 0.075
+		if _old[i].distance_squared_to(_p[i]) > 0.0004:
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(_old[i], _p[i], 1))
+			if hit:
+				_p[i] = hit.position + hit.normal * 0.06
+				_old[i] = _p[i] - (_p[i] - _old[i]).bounce(hit.normal) * 0.25
+		var floor_y: float = height.call(_p[i].x, _p[i].z) + size
+		if _p[i].y < floor_y:
+			var v := _p[i] - _old[i]
+			_p[i].y = floor_y
+			# Earth absorbs the drop and rubs off the slide.
+			var slide := Vector3(v.x, 0, v.z).move_toward(Vector3.ZERO, 7.5 * delta * delta)
+			_old[i] = _p[i] - slide * 0.988 - Vector3.UP * maxf(-v.y * 0.18, 0.0)
+	_lay_out()
+
+
+func _pull(a: int, b: int, length: float) -> void:
+	var d := _p[b] - _p[a]
+	var fix := d * (0.5 * (1.0 - length / maxf(d.length(), 0.001)))
+	_p[a] += fix
+	_p[b] -= fix
+
+
+## Puts the skeleton on the points.
+func _lay_out() -> void:
+	var inv := global_transform.affine_inverse()
+	var q := inv * _p
+	var spine := q[1] - q[0]
+	var front := (q[3] - q[4]).cross(spine)
+	var hips_front := (q[9] - q[10]).cross(spine)
+	var low := _turn(Vector3.UP, Vector3.BACK, spine, hips_front)
+	var high := _turn(Vector3.UP, Vector3.BACK, spine, front)
+	var mid := low.slerp(high, 0.5)
+	_put("hips", Transform3D(low * _rest["hips"].basis, q[0]))
+	var at: Vector3 = q[0] + low * (_rest["spine"].origin - _rest["hips"].origin)
+	_put("spine", Transform3D(mid * _rest["spine"].basis, at))
+	at += mid * (_rest["chest"].origin - _rest["spine"].origin)
+	_put("chest", Transform3D(high * _rest["chest"].basis, at))
+	var head := _turn(Vector3.UP, Vector3.BACK, q[2] - q[1], front)
+	_put("neck", Transform3D(head * _rest["neck"].basis, q[1]))
+	_put("head", Transform3D(head * _rest["head"].basis, q[2]))
+	for k in 2:
+		var id := "LR"[k]
+		_strand("arm" + id, "fore" + id, "hand" + id, q[3 + k], q[5 + k], q[7 + k], Vector3(0, 0, -1), -front)
+		var palm := _turn(_rest["hand" + id].origin - _rest["fore" + id].origin, Vector3(0, 0, 1), q[7 + k] - q[5 + k], front)
+		_put("hand" + id, Transform3D(palm * _rest["hand" + id].basis, q[7 + k]))
+		var knee := _strand("thigh" + id, "shin" + id, "foot" + id, q[9 + k], q[11 + k], q[13 + k], Vector3(0, 0, 1), hips_front)
+		var sole := _turn(_rest["foot" + id].origin - _rest["shin" + id].origin, Vector3(0, 0, 1), q[13 + k] - q[11 + k], knee)
+		_put("foot" + id, Transform3D(sole * _rest["foot" + id].basis, q[13 + k]))
+
+
+## Two bones through three points; returns the side they bend to.
+func _strand(up: String, low: String, end: String, a: Vector3, m: Vector3, e: Vector3, rest_pole: Vector3, straight: Vector3) -> Vector3:
+	var bend := m - (a + e) * 0.5
+	var pole := (bend + straight.normalized() * 0.05).normalized()
+	_put(up, Transform3D(_turn(_rest[low].origin - _rest[up].origin, rest_pole, m - a, pole) * _rest[up].basis, a))
+	_put(low, Transform3D(_turn(_rest[end].origin - _rest[low].origin, rest_pole, e - m, pole) * _rest[low].basis, m))
+	return pole

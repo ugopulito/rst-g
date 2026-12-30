@@ -12,6 +12,7 @@ const WARM_VIEWS: Array[Vector3] = [
 const WARM_FRAMES := 3
 
 var _frames := 0
+var _fading := false
 var _scout := Camera3D.new()
 
 @onready var cover: ColorRect = $HUD/Cover
@@ -43,6 +44,7 @@ func _ready() -> void:
 	player.stepped.connect(_on_step)
 	player.looked.connect(moto.looked)
 	moto.setup(DATA, tracks)
+	moto.told.connect(_say)
 	player.position.y = DATA.height_at(player.position.x, player.position.z) + 0.1
 
 
@@ -92,9 +94,24 @@ func _drive(delta: float) -> void:
 	moto.water_depth = water.depth_at(p, DATA.height_at(p.x, p.z))
 	moto.night = daylight.night
 	moto.update_view(delta)
+	if moto.crashed and moto.down > 3.6:
+		_remount()
 	hint.visible = not player.riding and not player.flying and moto.near(player.global_position)
 	gauge.visible = player.riding
 	gauge.text = "%d km/h" % roundi(absf(moto.speed) * 3.6)
+
+
+## Fades to black while the rider gets back on.
+func _remount() -> void:
+	if _fading:
+		return
+	_fading = true
+	var t := create_tween()
+	t.tween_property(cover, "modulate:a", 1.0, 0.25)
+	t.tween_callback(moto.remount)
+	t.tween_interval(0.1)
+	t.tween_property(cover, "modulate:a", 0.0, 0.35)
+	t.tween_callback(func() -> void: _fading = false)
 
 
 func _ground(p: Vector3) -> Color:
@@ -113,7 +130,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_T:
 			_say(daylight.next_hour())
 		KEY_E:
-			if player.riding:
+			if moto.crashed:
+				if moto.down > 0.8:
+					_remount()
+			elif player.riding:
 				if absf(moto.speed) < 4.0:
 					moto.dismount()
 				else:
