@@ -51,6 +51,20 @@ blender --background --python tools/build_rider.py -- assets/characters/rider.gl
 godot --path . -s tools/capture.gd -- <dossier> nom:x,z,hauteur,lacet,tangage[,heure]
 ```
 
+## Tests
+
+Conduite, sans affichage (moins d'une minute chacun ; ils affichent des mesures à relire, sans verdict automatique) :
+
+```bash
+godot --headless --audio-driver Dummy --path . -s tools/tests/ride.gd          # monter, rouler, freiner, tronc, mare
+godot --headless --audio-driver Dummy --path . -s tools/tests/jump_slide.gd    # saut, glisse
+godot --headless --audio-driver Dummy --path . -s tools/tests/wheelie.gd       # accélération, cabrage, pointe
+godot --headless --audio-driver Dummy --path . -s tools/tests/falls_tricks.gd  # chutes, figures, dérapages
+godot --headless --audio-driver Dummy --path . -s tools/tests/free_ride.gd -- 1  # fréquence des chutes (graine)
+```
+
+Performances, avec affichage (Godot Windows, jamais depuis WSL) : `-s tools/tests/perf_compare.gd -- <dossier>` (coût de chaque effet) et `-s tools/tests/perf_hitches.gd -- <dossier>` (cause des images lentes). Résultats en `.txt` dans le dossier.
+
 ## Conventions
 
 - Circuit tout-terrain de 800 m (`LOOP` dans `bake_world.gd`) ; `WorldData.mud` donne la mollesse du sol, lue par le rendu, les ornières et la conduite.
