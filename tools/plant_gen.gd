@@ -248,7 +248,8 @@ func acacia(tree_seed: int, h: float, radius: float, n_pads: int, trunk_ratio: f
 
 func shrub(shrub_seed: int, h: float, stems: int) -> Array[ArrayMesh]:
 	var out: Array[ArrayMesh] = []
-	for lod in 2:
+	# The last level keeps a few oversized leaves on bare stems.
+	for lod in 3:
 		rng.seed = shrub_seed
 		var bark := Buf.new()
 		var leaves := Buf.new()
@@ -267,7 +268,8 @@ func shrub(shrub_seed: int, h: float, stems: int) -> Array[ArrayMesh]:
 				twigs.append(bezier(from, from.lerp(tip, 0.5) + Vector3(cos(ta), -0.3, sin(ta)) * 0.04, tip, 5, 0.006))
 			for ti in twigs.size():
 				var pts: PackedVector3Array = twigs[ti]
-				tube(bark, pts, 0.011 if ti == 0 else 0.006, 0.003, 4 if lod == 0 else 3, 0.0, 0.6)
+				if lod < 2 or ti == 0:
+					tube(bark, pts, 0.011 if ti == 0 else 0.006, 0.003, 4 if lod == 0 else 3, 0.0, 0.6)
 				var count := 15 if ti == 0 else 11
 				for l in count:
 					var u := lerpf(0.22, 1.0, l / float(count - 1))
@@ -280,12 +282,12 @@ func shrub(shrub_seed: int, h: float, stems: int) -> Array[ArrayMesh]:
 					var tex: Array = LEAVES[rng.randi() % 3]
 					var length := rng.randf_range(0.075, 0.125) * (1.15 - 0.35 * u) * (0.75 + 0.25 * h)
 					var tint := rng.randf()
-					if lod == 1 and l % 3 != 0:
+					if l % [1, 3, 8][lod] != 0:
 						continue
 					var face := (Vector3.UP + dir * 0.35).normalized()
 					var nor := (face * 0.7 + Vector3(p.x, p.y * 0.3, p.z) / h * 0.7).normalized()
 					var ao := clampf(0.35 + 0.45 * p.y / h + 0.35 * Vector2(p.x, p.z).length() / h, 0.3, 1.0)
-					leaf(leaves, p, dir, face, length * (1.0 if lod == 0 else 1.75), tex, nor, Color(ao, tint, 0.3 + 0.7 * p.y / h), 0.28 if lod == 0 else 0.0)
+					leaf(leaves, p, dir, face, length * [1.0, 1.75, 2.9][lod], tex, nor, Color(ao, tint, 0.3 + 0.7 * p.y / h), 0.28 if lod == 0 else 0.0)
 		var mesh := ArrayMesh.new()
 		bark.commit(mesh, true)
 		leaves.commit(mesh, false)
@@ -322,6 +324,32 @@ func grass_tuft(tuft_seed: int, blades: int, segments: int, width: float, spread
 			b.i.append_array([q, q + 1, q + 2, q + 2, q + 1, q + 3])
 		var e := first + (segments - 1) * 2
 		b.i.append_array([e, e + 1, e + 2])
+	var mesh := ArrayMesh.new()
+	b.commit(mesh, false)
+	return mesh
+
+
+## Leafy plant: folded pointed leaves arching from the centre. Same UVs as grass.
+func herb(herb_seed: int, leaves: int, width: float) -> ArrayMesh:
+	rng.seed = herb_seed
+	var b := Buf.new()
+	for k in leaves:
+		var a := k * 2.39996 + rng.randf_range(-0.3, 0.3)
+		var out_dir := Vector3(cos(a), 0, sin(a))
+		var side := Vector3(-out_dir.z, 0, out_dir.x)
+		var reach := rng.randf_range(0.16, 0.42)
+		var hgt := rng.randf_range(0.45, 1.0)
+		var tone := rng.randf()
+		var first := b.v.size()
+		for s in 4:
+			var t := s / 3.0
+			var p := out_dir * reach * t * (0.4 + 0.6 * t) + Vector3(0, hgt * sin(t * 2.0) / sin(2.0) * (1.0 - 0.12 * t), 0)
+			var w: float = width * [0.15, 1.0, 0.8, 0.0][s]
+			for q in [-1.0, 1.0]:
+				b.add(p + side * w * q, (Vector3.UP + side * q * 0.5 + out_dir * 0.3).normalized(), Vector2(tone, clampf(p.y, 0.05, 1.0)), Color.WHITE)
+		for s in 3:
+			var q := first + s * 2
+			b.i.append_array([q, q + 1, q + 2, q + 2, q + 1, q + 3])
 	var mesh := ArrayMesh.new()
 	b.commit(mesh, false)
 	return mesh

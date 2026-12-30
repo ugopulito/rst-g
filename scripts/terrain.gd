@@ -4,6 +4,7 @@ extends Node3D
 
 const CHUNK := 64
 const NEAR_RANGE := 110.0
+const MIDDLE_RANGE := 300.0
 
 @export var material: ShaderMaterial
 @export var outer_mesh: Mesh
@@ -15,13 +16,15 @@ func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex:
 	material.set_shader_parameter("mud_map", mud_tex)
 	material.set_shader_parameter("pond", data.pond)
 	var fine := _chunk_mesh(1)
+	var middle := _chunk_mesh(2)
 	var coarse := _chunk_mesh(4)
 	for j in WorldData.SIZE / CHUNK:
 		for i in WorldData.SIZE / CHUNK:
 			var pos := Vector3(WorldData.ORIGIN + i * CHUNK, 0, WorldData.ORIGIN + j * CHUNK)
 			var bounds := _bounds(data.height, i * CHUNK, j * CHUNK)
 			_add_chunk(fine, pos, bounds, 0.0, NEAR_RANGE)
-			_add_chunk(coarse, pos, bounds, NEAR_RANGE, 0.0)
+			_add_chunk(middle, pos, bounds, NEAR_RANGE, MIDDLE_RANGE)
+			_add_chunk(coarse, pos, bounds, MIDDLE_RANGE, 0.0)
 	var outer := MeshInstance3D.new()
 	outer.mesh = outer_mesh
 	outer.material_override = material.duplicate()

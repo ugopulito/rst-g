@@ -21,7 +21,7 @@ func build(data: WorldData) -> void:
 
 	for v in 5:
 		var pts := _select(data.items["acacia"], v)
-		var ranges := [[0.0, 28.0], [28.0, 90.0], [90.0, 230.0], [230.0, 1500.0]]
+		var ranges := [[0.0, 20.0], [20.0, 62.0], [62.0, 170.0], [170.0, 1500.0]]
 		for l in 4:
 			_place(load(GEN + "acacia_%d_lod%d.res" % [v, l]), [bark, crown], pts, ranges[l], [0.0, 0.0, CHUNK, 256.0][l], l == 1)
 		_place(load(GEN + "acacia_%d_lod1.res" % v), [bark, crown], pts, ranges[0], 0.0, true, Transform3D.IDENTITY, true)
@@ -29,15 +29,15 @@ func build(data: WorldData) -> void:
 	for v in 3:
 		_place(load(GEN + "acacia_%d_lod3.res" % v), [bark, crown], _select(data.items["acacia_far"], v), [0.0, 0.0], 320.0, false)
 		var shrubs := _select(data.items["shrub"], v)
-		_place(load(GEN + "shrub_%d_lod0.res" % v), [twig, broad], shrubs, [0.0, 16.0], 0.0, false)
-		_place(load(GEN + "shrub_%d_lod1.res" % v), [twig, broad], shrubs, [0.0, 28.0], 0.0, true, Transform3D.IDENTITY, true)
-		_place(load(GEN + "shrub_%d_lod1.res" % v), [twig, broad], shrubs, [16.0, 95.0], 0.0, false)
+		_place(load(GEN + "shrub_%d_lod0.res" % v), [twig, broad], shrubs, [0.0, 12.0], 0.0, false)
+		_place(load(GEN + "shrub_%d_lod1.res" % v), [twig, broad], shrubs, [0.0, 22.0], 0.0, true, Transform3D.IDENTITY, true)
+		_place(load(GEN + "shrub_%d_lod1.res" % v), [twig, broad], shrubs, [12.0, 34.0], 0.0, false)
+		_place(load(GEN + "shrub_%d_lod2.res" % v), [twig, broad], shrubs, [34.0, 210.0], CHUNK, false)
 		var mounds := _select(data.items["termite"], v)
 		var mound: Mesh = load(GEN + "termite_%d.res" % v)
 		_place(mound, [soil], mounds, [0.0, 400.0], 0.0, true)
 		_mesh_bodies(mound.create_trimesh_shape(), Transform3D.IDENTITY, mounds)
 
-	_rock("namaqualand_cliff_01", data.items["cliff"], 45.0, 0.8)
 	for v in 3:
 		_rock(["namaqualand_boulder_03", "namaqualand_boulder_04", "namaqualand_boulder_06"][v], _select(data.items["boulder"], v), 28.0, 0.35)
 	_rock("dead_tree_trunk_02", data.items["log"], 28.0, 0.2)

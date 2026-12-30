@@ -36,7 +36,6 @@ const ACACIAS := [
 ## Outer terrain ring: half extent and cell size in metres.
 ## Scanned models: triangle budget per level of detail.
 const MODELS := {
-	"namaqualand_cliff_01": [9000, 1500],
 	"namaqualand_boulder_03": [4500, 500],
 	"namaqualand_boulder_04": [4500, 500],
 	"namaqualand_boulder_06": [3000, 400],
@@ -287,12 +286,20 @@ func _scatter() -> void:
 	# Framing trees around the starting clearing.
 	for t: Array in [[7.5, 12.0, 1, 1.0], [-15.0, 14.0, 0, 1.1], [-20.0, 1.0, 2, 1.1], [-9.0, -17.0, 3, 0.9], [22.0, -4.0, 3, 1.0], [6.0, -22.0, 4, 1.1]]:
 		try_tree.call(t[0], t[1], t[2], t[3])
+	# Gallery forest: tall trees and thickets on both banks of the riverbed.
+	for _k in 9000:
+		var x := rng.randf_range(-505, 505)
+		var z := rng.randf_range(-505, 505)
+		var bank := river_dist(x, z)
+		if bank < 8.5 or bank > 30.0 or trail_dist(x, z) < 4.0 or rng.randf() < (bank - 8.0) / 26.0:
+			continue
+		try_tree.call(x, z, [0, 1, 1, 3, 4][rng.randi() % 5], rng.randf_range(0.95, 1.4))
 	# Large crowns first, then the smaller trees in the gaps.
 	for pass_id in 2:
 		for _k in 15000:
 			var x := rng.randf_range(-508, 508)
 			var z := rng.randf_range(-508, 508)
-			var grove := smoothstep(-0.08, 0.2, n_grove.get_noise_2d(x, z))
+			var grove := smoothstep(-0.16, 0.14, n_grove.get_noise_2d(x, z))
 			if rng.randf() > (0.02 + 0.98 * grove if pass_id == 0 else 0.05 + 0.3 * grove):
 				continue
 			if trail_dist(x, z) < 3.5 or river_dist(x, z) < 11.0 or kopje(x, z) > 6.0:
@@ -313,11 +320,12 @@ func _scatter() -> void:
 			continue
 		_put("acacia_far", x, z, rng.randf_range(0.9, 1.35), rng.randi() % 3)
 
-	for _k in 26000:
+	for _k in 46000:
 		var x := rng.randf_range(-505, 505)
 		var z := rng.randf_range(-505, 505)
+		var damp := 1.0 - smoothstep(9.0, 26.0, river_dist(x, z))
 		var clump := n_patch.get_noise_2d(x * 1.7 + 900.0, z * 1.7)
-		if clump < 0.16 or trail_dist(x, z) < 2.2 or river_dist(x, z) < 6.0 or rng.randf() > 0.55:
+		if clump < 0.12 - 0.45 * damp or trail_dist(x, z) < 2.2 or river_dist(x, z) < 6.0 or rng.randf() > 0.55:
 			continue
 		_put("shrub", x, z, rng.randf_range(0.65, 1.35), rng.randi() % 3, 0.0, 0.05)
 		_splat_shade(x, z, 1.6)
@@ -346,7 +354,8 @@ func _scatter() -> void:
 		for _r in int(k.w * 0.45):
 			var a := rng.randf() * TAU
 			var d := k.w * 0.75 * sqrt(rng.randf())
-			_put("cliff", k.x + cos(a) * d, k.y + sin(a) * d, rng.randf_range(0.7, 1.5), 0, 0.9, 0.12)
+			var big := rng.randf_range(2.2, 4.4)
+			_put("boulder", k.x + cos(a) * d, k.y + sin(a) * d, big, rng.randi() % 2, 0.35 * big, 0.2)
 		for _r in int(k.w * 4.0):
 			var a := rng.randf() * TAU
 			var d := k.w * 1.15 * sqrt(rng.randf())
@@ -403,13 +412,15 @@ func _bake_meshes() -> void:
 		print("  acacia ", v, " tris ", tris)
 	for v in 3:
 		var lods := gen.shrub(100 + v, [1.5, 1.15, 1.9][v], [13, 10, 16][v])
-		for l in 2:
+		for l in 3:
 			_save(lods[l], "shrub_%d_lod%d" % [v, l])
 		print("  shrub ", v, " tris ", (lods[0].surface_get_array_index_len(0) + lods[0].surface_get_array_index_len(1)) / 3)
 		_save(gen.termite_mound(200 + v, [1.0, 1.7, 0.8][v], [2.7, 1.9, 2.2][v]), "termite_%d" % v)
 	_save(gen.grass_tuft(1, 24, 3, 0.0040, 0.2), "grass_lod0")
 	_save(gen.grass_tuft(2, 12, 2, 0.015, 0.36), "grass_lod1")
 	_save(gen.grass_tuft(3, 9, 1, 0.034, 0.65), "grass_lod2")
+	_save(gen.herb(4, 18, 0.017), "herb")
+	_save(gen.herb(5, 8, 0.040), "herb_far")
 	_save(_outer_mesh(), "outer_terrain")
 	for id: String in MODELS:
 		for l in 2:

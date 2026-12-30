@@ -4,8 +4,8 @@ extends MeshInstance3D
 
 ## Render layer of what the mirror ignores (grass, water): layer 2.
 const NO_REFLECTION := 2
-const MIRROR_RANGE := 75.0
-const MIRROR_SCALE := 0.5
+const MIRROR_RANGE := 55.0
+const MIRROR_SCALE := 0.35
 
 @export var material: ShaderMaterial
 var _view := SubViewport.new()

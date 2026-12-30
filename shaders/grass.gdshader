@@ -12,6 +12,8 @@ uniform sampler2D mask_map : filter_linear, repeat_disable;
 uniform float ring_begin = 0.0;
 uniform float ring_end = 30.0;
 uniform float blade_height = 0.62;
+// Broad green plants, in damp or shaded patches.
+uniform bool herb = false;
 const float SIZE = 1024.0;
 varying vec3 tint;
 varying float occ;
@@ -44,8 +46,15 @@ void vertex() {
 		grow *= 1.0 - smoothstep(ring_end - 5.0, ring_end, d + rnd * 3.0);
 	}
 	grow *= 1.0 - smoothstep(0.35, 0.7, textureLod(mud_map, (o.xz + SIZE * 0.5) / SIZE, 0.0).r);
+	if (herb) {
+		float damp = textureLod(macro_noise, o.xz / 47.0 + 0.61, 0.0).r + 0.30 * m.b + 0.35 * smoothstep(0.02, 0.3, textureLod(mud_map, (o.xz + SIZE * 0.5) / SIZE, 1.0).r);
+		grow *= smoothstep(0.60, 0.70, damp + (rnd2 - 0.5) * 0.10);
+	}
 	// Patches of short and tall grass.
 	float tall = blade_height * mix(0.45, 1.35, smoothstep(0.35, 0.68, macro)) * mix(0.7, 1.25, rnd2);
+	if (herb) {
+		tall = mix(0.16, 0.46, rnd2 * rnd2);
+	}
 	float reed = 1.0 - smoothstep(pond.w - 4.0, pond.w + 4.0, distance(o.xz, pond.xz));
 	tall *= 1.0 + 0.9 * reed;
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 1.0)).xyz;
@@ -70,6 +79,9 @@ void vertex() {
 	}
 	vec3 dry = mix(vec3(0.55, 0.47, 0.31), vec3(0.31, 0.215, 0.135), UV.x);
 	tint = mix(grass_tint(o.xz) * mix(0.8, 1.45, UV.x), dry, (0.30 + 0.35 * rnd2) * (1.0 - 0.75 * reed));
+	if (herb) {
+		tint = mix(vec3(0.050, 0.085, 0.022), vec3(0.135, 0.165, 0.050), UV.x) * mix(0.85, 1.2, rnd);
+	}
 	tint *= mix(0.5, 1.25, t);
 	occ = mix(0.45, 1.0, t) * (1.0 - 0.5 * m.b);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
