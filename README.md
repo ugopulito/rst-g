@@ -32,7 +32,7 @@ Mesures et captures : `tools/bench.gd`, lancé avec le Godot Windows sur cette c
 ## Structure
 
 - `scenes/main.tscn` : scène principale (environnement, soleil, terrain, décor, herbe, joueur, HUD).
-- `scripts/` : `terrain.gd` (relief et collision), `scatter.gd` (arbres, buissons, rochers), `grass_field.gd` (herbe autour de la caméra), `daylight.gd` (cycle jour/nuit, 24 min réelles par jour, réglable sur le nœud `Sun`), `waterhole.gd` (mare et reflets), `campfire.gd` (feu, allumé la nuit), `soundscape.gd` (ambiance et pas), `player.gd`, `ground_deform.gd` (ornières : carte de 8 cm par point autour de la caméra, conservée pour la partie), `motorcycle.gd` (conduite, sauts, glisse, caméras ; scène `scenes/motorcycle.tscn`), `world_data.gd` (format des données générées).
+- `scripts/` : `terrain.gd` (relief et collision), `scatter.gd` (arbres, buissons, rochers), `grass_field.gd` (herbe autour de la caméra), `daylight.gd` (cycle jour/nuit, 24 min réelles par jour, réglable sur le nœud `Sun`), `waterhole.gd` (mare et reflets), `campfire.gd` (feu, allumé la nuit), `soundscape.gd` (ambiance et pas), `player.gd`, `ground_deform.gd` (ornières : carte de 8 cm par point autour de la caméra, conservée pour la partie), `motorcycle.gd` (conduite, sauts, glisse, caméras ; scène `scenes/motorcycle.tscn`), `rider.gd` (postures du pilote : assis, debout, virage jambe sortie, réception, pied à terre), `gear.gd` (couleurs de la moto et du pilote), `world_data.gd` (format des données générées).
 - `shaders/` : terrain, herbe, feuillage, objets, ciel ; `lod.gdshaderinc` gère les niveaux de détail.
 - `assets/generated/` : monde et végétation produits par `tools/bake_world.gd`. Ne pas éditer à la main.
 
@@ -43,7 +43,8 @@ python3 tools/fetch_assets.py                               # télécharge les a
 python3 tools/fetch_sounds.py                               # télécharge et prépare les sons (boucles)
 godot --headless --path . --import                          # importe les assets
 godot --headless --path . -s tools/bake_world.gd            # régénère le monde (10 s)
-godot --headless --path . -s tools/bake_motorcycle.gd       # redécoupe la moto (châssis, fourche, roues)
+blender --background --python tools/build_bike.py -- assets/vehicles/enduro.glb    # modélise la moto
+blender --background --python tools/build_rider.py -- assets/characters/rider.glb  # modélise le pilote et son squelette
 godot --path . -s tools/capture.gd -- <dossier> nom:x,z,hauteur,lacet,tangage[,heure]
 ```
 
@@ -53,8 +54,9 @@ godot --path . -s tools/capture.gd -- <dossier> nom:x,z,hauteur,lacet,tangage[,h
 - Le terrain est sur la couche de collision 2 : la moto lit la carte de hauteur et ne heurte que la couche 1 (arbres, rochers).
 - Carte de 1024 m, 1 échantillon par mètre, centrée sur l'origine ; joueur limité à ±488 m.
 - Un `MultiMesh` = une allocation GPU : garder de grandes tuiles, sinon le chargement explose.
+- Blender 5.2 portable (`~/opt`), sans affichage ; un `.png` en dernier argument produit des aperçus calculés sur le processeur.
 - Modèles scannés : toujours simplifiés via `MODELS` dans `bake_world.gd` (60 à 110 k triangles à l'origine).
 
 ## Crédits
 
-Modèles et textures : [Poly Haven](https://polyhaven.com), licence CC0. Sons : [OpenGameArt](https://opengameart.org), licence CC0 (Thimras, PagDev, Wolfgang_, domasx2). Moto : [Custom Harley Davidson FLH 1972](https://opengameart.org/content/custom-harley-davidson-flh-1972) par elopez7, licence CC0, fichiers versionnés dans `assets/vehicles/` (archive source de 86 Mo). Liste dans `assets/manifest.json`. Acacias, buissons, herbe et termitières : générés par le projet.
+Modèles et textures : [Poly Haven](https://polyhaven.com), licence CC0. Sons : [OpenGameArt](https://opengameart.org), licence CC0 (Thimras, PagDev, Wolfgang_, domasx2). Moto et pilote : modélisés par le projet. Liste dans `assets/manifest.json`. Acacias, buissons, herbe et termitières : générés par le projet.

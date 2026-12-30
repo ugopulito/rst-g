@@ -43,3 +43,11 @@ view_pos={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+bike_mud={
+"type": "float",
+"value": 0.12
+}
+bike_wet={
+"type": "float",
+"value": 0.0
+}

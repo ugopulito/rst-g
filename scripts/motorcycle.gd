@@ -20,14 +20,15 @@ const TRAVEL := 0.22
 const DROOP := 0.17
 const MAX_RISE := 8.0
 ## Steering head axis, tilted back like the fork.
-const HEAD_AXIS := Vector3(0, 0.866, 0.5)
+const HEAD_AXIS := Vector3(0, 0.891, 0.454)
+const SWING_ARM := 0.67
 
 ## Distances of the axles from the origin along the bike, in metres.
-@export var front_axle := 0.87
+@export var front_axle := 0.78
 @export var rear_axle := 0.70
-@export var wheel_radius := 0.33
+@export var wheel_radius := 0.343
 ## Rider's eyes, relative to the model.
-@export var eye := Vector3(0, 1.36, 0.34)
+@export var eye := Vector3(0, 1.62, 0.06)
 
 var rider: Player
 var tracks: GroundDeform
@@ -51,6 +52,18 @@ var _sag := Vector2.ZERO
 var _sag_speed := Vector2.ZERO
 var _accel := 0.0
 var _shake := 0.0
+var _last_sag := 0.0
+## Read by the rider's animation: pitch, vertical speed, acceleration, jolts.
+var pitch: float:
+	get: return _pitch
+var rise: float:
+	get: return _rise
+var push: float:
+	get: return _accel
+var shock := 0.0
+## Dirt on the bike and its rider, 0 clean to 1 covered, and how fresh it is.
+var mud := 0.12
+var wet := 0.0
 var _boom := 4.0
 ## Set by main.gd every frame.
 var grip_path := 0.0
@@ -64,8 +77,14 @@ var _fork_angle := 0.0
 @onready var engine: AudioStreamPlayer3D = $Engine
 @onready var lamp: SpotLight3D = $Model/Fork/Lamp
 @onready var fork: Node3D = $Model/Fork
-@onready var wheel_front: Node3D = $Model/Fork/WheelFront
-@onready var wheel_rear: Node3D = $Model/WheelRear
+@onready var slider: Node3D = $Model/Fork/Slider
+@onready var swing: Node3D = $Model/Swing
+@onready var wheel_front: Node3D = $Model/Fork/Slider/WheelFront
+@onready var wheel_rear: Node3D = $Model/Swing/WheelRear
+@onready var figure: Rider = $Model/Rider
+@onready var _slider_rest := slider.position
+@onready var _grips: Array[Node3D] = [$Model/Fork/GripL, $Model/Fork/GripR]
+@onready var _pegs: Array[Node3D] = [$Model/Body/PegL, $Model/Body/PegR]
 @onready var dust: CPUParticles3D = $Dust
 @onready var roost: CPUParticles3D = $Roost
 
@@ -87,6 +106,7 @@ func mount(p: Player) -> void:
 	p.rotation.y = rotation.y
 	p.camera.rotation.x = -0.12
 	_last_yaw = rotation.y
+	figure.visible = true
 	engine.play()
 
 
@@ -94,6 +114,7 @@ func dismount() -> void:
 	var p := rider
 	rider = null
 	speed = 0.0
+	figure.visible = false
 	engine.stop()
 	# Step off on the left, or on the right when something is in the way.
 	var side := -global_basis.x
@@ -101,6 +122,12 @@ func dismount() -> void:
 		side = -side
 	p.global_position = global_position + side * 1.1 + Vector3.UP * 0.15
 	p.board(false)
+
+
+func _ready() -> void:
+	Gear.dress($Model, 1.1)
+	Gear.dress(figure, 1.5)
+	figure.visible = false
 
 
 func setup(data: WorldData, deform: GroundDeform) -> void:
@@ -220,6 +247,9 @@ func _suspension(delta: float) -> void:
 		load = Vector2.ONE * 0.09
 	_sag_speed += ((load - _sag) * SPRING - _sag_speed * DAMPING) * delta
 	_sag = (_sag + _sag_speed * delta).clampf(-TRAVEL, 0.1)
+	var mean := (_sag.x + _sag.y) * 0.5
+	shock = lerpf(shock, (mean - _last_sag) / delta, minf(delta * 30.0, 1.0))
+	_last_sag = mean
 
 
 ## Places the model on the ground, moves the rider and the effects.
@@ -233,6 +263,10 @@ func update_view(delta: float) -> void:
 	model.rotation = Vector3(_pitch + (_sag.x - _sag.y) / (front_axle + rear_axle) * 0.7, 0, lean + (0.0 if rider else 0.2))
 	model.position.y = (_sag.x + _sag.y) * 0.5
 	_animate(delta)
+	figure.visible = rider != null and chase
+	if rider:
+		figure.pose(self, _grips, _pegs, delta)
+	_soil(delta)
 	lamp.visible = rider != null and night > 0.15
 	var dry := 1.0 - smoothstep(0.1, 0.5, softness)
 	dust.emitting = grounded and dry > 0.3 and water_depth < 0.02 and (absf(speed) > 4.0 or slip > 0.3)
@@ -307,3 +341,20 @@ func _animate(delta: float) -> void:
 	var angle := (steer if rider else 0.45) * lerpf(0.5, 0.10, clampf(absf(speed) / 12.0, 0.0, 1.0))
 	_fork_angle = lerpf(_fork_angle, angle, minf(delta * 8.0, 1.0))
 	fork.basis = Basis(HEAD_AXIS, _fork_angle)
+	# The wheels stay on the ground while the chassis moves above them.
+	slider.position = _slider_rest + HEAD_AXIS * (-_sag.x / HEAD_AXIS.y)
+	swing.rotation.x = asin(clampf(_sag.y / SWING_ARM, -0.5, 0.5))
+
+
+## Mud builds up in soft ground when the wheels spin; deep water washes it off.
+func _soil(delta: float) -> void:
+	if grounded and softness > 0.25:
+		mud = minf(mud + softness * (0.02 + 0.10 * slip) * minf(absf(speed) * 0.2 + slip, 1.5) * delta, 1.0)
+		wet = minf(wet + delta * 0.5, 1.0)
+	elif water_depth > 0.15:
+		mud = maxf(mud - delta * 0.35, 0.0)
+		wet = 1.0
+	else:
+		wet = maxf(wet - delta * 0.02, 0.0)
+	RenderingServer.global_shader_parameter_set("bike_mud", mud)
+	RenderingServer.global_shader_parameter_set("bike_wet", wet)
