@@ -10,7 +10,7 @@ Référence visuelle : « AFRICAN SAVANNA - Procedural Environment », Sylvain L
 Jouer sous Windows : `jouer.bat`, dans la copie `C:\Users\UGP\Savane` (Godot attendu dans `%USERPROFILE%\GDEngine`). Mettre la copie à jour après une modification :
 
 ```bash
-tar -C ~/repos/rst-g --exclude=.godot/shader_cache --exclude=.godot/editor -cf - . | tar -C /mnt/c/Users/UGP/Savane --no-same-permissions -xf -
+tar -C ~/repos/rst-g --exclude=.git --exclude=.godot/shader_cache --exclude=.godot/editor -cf - . | tar -C /mnt/c/Users/UGP/Savane --no-same-permissions -xf -
 ```
 
  Rendu CPU possible sous WSL, pour des captures seulement (2 à 5 s par image).
