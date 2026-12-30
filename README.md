@@ -1,6 +1,6 @@
 # Savane
 
-Savane africaine explorable à pied, vue à la première personne. Godot 4.7 (GDScript, renderer Forward+, rendu à 67 % agrandi par FSR).
+Savane africaine explorable à pied, vue à la première personne. Godot 4.7 (GDScript, renderer Forward+, rendu à 59 % agrandi par FSR).
 Référence visuelle : « AFRICAN SAVANNA - Procedural Environment », Sylvain Lebeau (galerie Poly Haven).
 
 ## Lancer

@@ -416,7 +416,7 @@ func _bake_meshes() -> void:
 			_save(lods[l], "shrub_%d_lod%d" % [v, l])
 		print("  shrub ", v, " tris ", (lods[0].surface_get_array_index_len(0) + lods[0].surface_get_array_index_len(1)) / 3)
 		_save(gen.termite_mound(200 + v, [1.0, 1.7, 0.8][v], [2.7, 1.9, 2.2][v]), "termite_%d" % v)
-	_save(gen.grass_tuft(1, 24, 3, 0.0040, 0.2), "grass_lod0")
+	_save(gen.grass_tuft(1, 17, 3, 0.0054, 0.22), "grass_lod0")
 	_save(gen.grass_tuft(2, 12, 2, 0.015, 0.36), "grass_lod1")
 	_save(gen.grass_tuft(3, 9, 1, 0.034, 0.65), "grass_lod2")
 	_save(gen.herb(4, 18, 0.017), "herb")

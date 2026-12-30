@@ -6,11 +6,11 @@ extends Node3D
 ## Mesh, tufts per 8 x 8 m, ring begin, ring end, leafy herbs or grass, tile size
 ## (metres). Far rings use wide tiles: fewer draw calls.
 const RINGS := [
-	["res://assets/generated/grass_lod0.res", 640, 0.0, 13.0, false, 8.0],
-	["res://assets/generated/grass_lod1.res", 300, 10.0, 44.0, false, 16.0],
+	["res://assets/generated/grass_lod0.res", 560, 0.0, 10.0, false, 4.0],
+	["res://assets/generated/grass_lod1.res", 260, 7.0, 44.0, false, 8.0],
 	["res://assets/generated/grass_lod2.res", 110, 39.0, 135.0, false, 32.0],
-	["res://assets/generated/herb.res", 190, 0.0, 22.0, true, 8.0],
-	["res://assets/generated/herb_far.res", 80, 18.0, 70.0, true, 24.0],
+	["res://assets/generated/herb.res", 150, 0.0, 18.0, true, 6.0],
+	["res://assets/generated/herb_far.res", 60, 14.0, 60.0, true, 24.0],
 ]
 
 @export var material: ShaderMaterial
