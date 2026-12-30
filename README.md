@@ -7,7 +7,7 @@ Référence visuelle : « AFRICAN SAVANNA - Procedural Environment », Sylvain L
 
 **Ne pas lancer sur le GPU depuis WSL** (`GALLIUM_DRIVER=d3d12`) : le jeu tourne, mais sa fermeture bloque le pilote `dxgkrnl` (processus en état `D`, WSL à redémarrer). Constaté le 30/12/2026.
 
-Jouer sous Windows : `jouer.bat`, dans la copie `C:\Users\UGP\Savane` (Godot attendu dans `%USERPROFILE%\GDEngine`). Mettre la copie à jour après une modification :
+Jouer sous Windows : `jouer.bat` (importe d'abord les nouveautés, environ 5 s), dans la copie `C:\Users\UGP\Savane` (Godot attendu dans `%USERPROFILE%\GDEngine`). Mettre la copie à jour après une modification :
 
 ```bash
 tar -C ~/repos/rst-g --exclude=.git --exclude=.godot/shader_cache --exclude=.godot/editor -cf - . | tar -C /mnt/c/Users/UGP/Savane --no-same-permissions -xf -

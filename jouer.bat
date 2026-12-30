@@ -7,6 +7,7 @@ if not exist "%GODOT%" (
   pause
   exit /b 1
 )
-rem First start without the import cache: build it before playing.
-if not exist "%~dp0.godot\imported" "%GODOT%" --headless --path "%~dp0." --import
+rem Registers new scripts and assets after an update, a few seconds when nothing changed.
+echo Preparation du jeu...
+"%GODOT%" --headless --path "%~dp0." --import
 start "" "%GODOT%" --path "%~dp0." --windowed --resolution 1600x900
