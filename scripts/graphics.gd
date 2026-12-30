@@ -31,6 +31,8 @@ func next() -> String:
 	level = (level + 1) % LEVELS.size()
 	apply()
 	var cfg := ConfigFile.new()
+	# The garage keeps its choices in the same file.
+	cfg.load(FILE)
 	cfg.set_value("graphics", "level", level)
 	cfg.save(FILE)
 	return LEVELS[level].name

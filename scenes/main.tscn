@@ -13,6 +13,8 @@
 [ext_resource type="Script" path="res://scripts/graphics.gd" id="graphics"]
 [ext_resource type="Script" path="res://scripts/time_trial.gd" id="trial"]
 [ext_resource type="Script" path="res://scripts/ground_deform.gd" id="deform"]
+[ext_resource type="Script" path="res://scripts/garage.gd" id="garage"]
+[ext_resource type="Script" path="res://scripts/minimap.gd" id="minimap"]
 [ext_resource type="Shader" path="res://shaders/water.gdshader" id="s_water"]
 [ext_resource type="Shader" path="res://shaders/flame.gdshader" id="s_flame"]
 [ext_resource type="Shader" path="res://shaders/terrain.gdshader" id="s_terrain"]
@@ -218,6 +220,13 @@ grow_horizontal = 0
 horizontal_alignment = 2
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
 theme_override_font_sizes/font_size = 28
+
+[node name="Minimap" type="Control" parent="HUD"]
+visible = false
+script = ExtResource("minimap")
+
+[node name="Garage" type="Control" parent="HUD"]
+script = ExtResource("garage")
 
 [node name="Toast" type="Label" parent="HUD"]
 anchors_preset = 7

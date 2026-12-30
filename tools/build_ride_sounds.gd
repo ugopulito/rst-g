@@ -1,5 +1,6 @@
 extends SceneTree
-## Cuts the recordings fetched by fetch_sounds.py into loops and single hits.
+## Cuts the recordings fetched by fetch_sounds.py into loops and single hits. Run
+## build_earth_sounds.gd next.
 ## godot --headless --audio-driver Dummy --path . -s tools/build_ride_sounds.gd
 
 const SRC := "res://.godot/recordings/"
@@ -12,7 +13,7 @@ const ENGINE := {
 	"coast_0": ["onboard", 0.2, 7.4, 26.7], "coast_1": ["jump", 7.4, 1.25, 38.0], "coast_2": ["jump", 1.55, 2.7, 68.0],
 }
 ## Loops without a pitch: recording, start and length (s).
-const LOOPS := {"slide": 0.8, "roll": 4.0}
+const LOOPS := {"roll": 4.0}
 const HITS := ["thud", "splash"]
 var rate := AudioServer.get_mix_rate()
 

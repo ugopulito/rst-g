@@ -10,14 +10,8 @@ signal told(text: String)
 signal landed(force: float)
 signal fell
 
-## Thrust in m/s2: capped by grip at low speed, then by the engine power.
-const THRUST := 8.6
-const POWER := 165.0
 const BRAKE := 15.0
 const REVERSE := 2.5
-## Top speeds in m/s: on a path, then through the grass.
-const TOP_PATH := 43.0
-const TOP_GRASS := 32.0
 const GRAVITY := 14.0
 const REACH := 3.2
 ## Suspension of the sprung mass: stiffness, damping, travel in metres.
@@ -27,8 +21,7 @@ const TRAVEL := 0.22
 ## Gap under the tyres before the bike counts as flying, and fastest take-off.
 const DROOP := 0.22
 const MAX_RISE := 10.0
-## Wheelie, in rad/s2: weight holding the front down, and lift per m/s2 of thrust.
-const FRONT_WEIGHT := 14.0
+## Wheelie: lift in rad/s2 per m/s2 of thrust.
 const THRUST_LIFT := 1.55
 ## Angle the rider holds with the lift key, with and without throttle (radians).
 const BALANCE := 0.80
@@ -62,6 +55,11 @@ const PROP := 0.17
 ## Rider's eyes, relative to the model.
 @export var eye := Vector3(0, 1.62, 0.06)
 
+## Character of the bike in use, from Bikes.LIST. Thrust in m/s2 is capped by grip at
+## low speed, then by the engine power.
+var spec: Dictionary = Bikes.LIST[0]
+## Held still in the garage, with the rider shown in the saddle.
+var shown := false
 var rider: Player
 var tracks: GroundDeform
 var _contacts: Array[Vector2] = [Vector2.INF, Vector2.INF]
@@ -180,12 +178,32 @@ func dismount() -> void:
 
 
 func _ready() -> void:
-	Gear.dress($Model, 1.1)
 	Gear.dress(figure, 1.5)
 	figure.visible = false
-	_tyres = [_tyre(wheel_front), _tyre(wheel_rear)]
+	equip(0)
 	landed.connect(_on_landed)
 	fell.connect(_on_fell)
+
+
+## Turns the motorcycle into another one of the list. Its paint has to be redone.
+func equip(i: int) -> void:
+	spec = Bikes.LIST[i]
+	model.remove_child(figure)
+	Bikes.fit(model, i)
+	Gear.dress(model, 1.1)
+	_tyres = [_tyre(wheel_front), _tyre(wheel_rear)]
+	model.add_child(figure)
+
+
+## Stops the bike dead for as long as the garage is open.
+func hold() -> void:
+	set_physics_process(false)
+	velocity = Vector3.ZERO
+	speed = 0.0
+	steer = 0.0
+	slip = 0.0
+	_throttle = 0.0
+	_drift = 0.0
 
 
 func setup(data: WorldData, deform: GroundDeform) -> void:
@@ -226,11 +244,11 @@ func _physics_process(delta: float) -> void:
 	var before := speed
 	var rate := 0.0
 	if grounded:
-		var top := lerpf(TOP_GRASS, TOP_PATH, grip_path) * lerpf(1.0, 0.62, softness) * lerpf(1.0, 0.2, smoothstep(0.1, 0.9, water_depth))
+		var top := lerpf(spec.top_grass, spec.top_path, grip_path) * lerpf(1.0, 0.62, softness) * lerpf(1.0, 0.2, smoothstep(0.1, 0.9, water_depth))
 		var hold := lerpf(1.0, 0.45, softness)
 		if gas > 0.0:
 			if speed >= 0.0:
-				_thrust = _throttle * minf(THRUST, POWER / maxf(speed, 1.0)) * lerpf(1.0, 0.65, softness) * (1.0 - pow(clampf(speed / top, 0.0, 1.0), 3.0))
+				_thrust = _throttle * minf(spec.thrust, spec.power / maxf(speed, 1.0)) * lerpf(1.0, 0.65, softness) * (1.0 - pow(clampf(speed / top, 0.0, 1.0), 3.0))
 				speed += _thrust * delta
 			else:
 				speed += BRAKE * delta
@@ -244,13 +262,13 @@ func _physics_process(delta: float) -> void:
 		if absf(speed) > 0.5:
 			speed -= 9.8 * sin(_pitch) * 0.7 * delta
 		# Loose ground, a locked wheel or full throttle in a turn let the rear go.
-		var grip := lerpf(7.0, 2.6, softness) * (0.20 if hand_brake else 1.0) * (1.0 - 0.45 * absf(steer) * _throttle)
+		var grip: float = spec.grip * lerpf(7.0, 2.6, softness) * (0.20 if hand_brake else 1.0) * (1.0 - 0.45 * absf(steer) * _throttle)
 		# Once sideways, throttle keeps the slide alive.
 		grip *= lerpf(1.0, 0.55, smoothstep(1.5, 5.0, absf(drift)) * _throttle)
 		drift *= exp(-grip * delta)
 		# The slide counts as travel, so a locked wheel can swing the bike right round.
 		var travel := speed if absf(speed) > absf(drift) and not (hand_brake and speed < 0.0) else maxf(absf(drift), absf(speed))
-		rate = steer * clampf(travel / 3.0, -1.0, 1.0) * minf(2.2, 17.0 / maxf(absf(travel), 1.0)) * (1.75 if hand_brake else 1.0)
+		rate = spec.agility * steer * clampf(travel / 3.0, -1.0, 1.0) * minf(2.2, 17.0 / maxf(absf(travel), 1.0)) * (1.75 if hand_brake else 1.0)
 		if hand_brake and gas > 0.0 and absf(speed) < 4.0:
 			# Doughnut: the rear wheel spins around the planted front.
 			rate = steer * 3.4
@@ -465,7 +483,7 @@ func place(p: Vector3, yaw: float) -> void:
 func _lift_front(gas: float, lift: bool, hand_brake: bool, delta: float) -> void:
 	if not grounded:
 		return
-	var turn := -FRONT_WEIGHT * cos(minf(wheelie * 1.25, 1.5))
+	var turn: float = -spec.front * cos(minf(wheelie * 1.25, 1.5))
 	if lift and speed > 1.5 and not hand_brake and gas >= 0.0:
 		# The rider pulls on the bar, then balances with the throttle.
 		_held = _held + delta if gas > 0.0 and wheelie > 0.6 else maxf(_held - delta * 3.0, 0.0)
@@ -512,7 +530,7 @@ func update_view(delta: float) -> void:
 		_print_wheels(Vector2(p.x + f.x * front_axle, p.z + f.z * front_axle), Vector2(p.x - f.x * rear_axle, p.z - f.z * rear_axle))
 	else:
 		_contacts = [Vector2.INF, Vector2.INF]
-	model.rotation = Vector3(_pitch + (_sag.x - _sag.y) / (front_axle + rear_axle) * 0.7, _whip * 0.75, lean + _whip * 0.85 + (PROP * figure.foot_down if rider else 0.2))
+	model.rotation = Vector3(_pitch + (_sag.x - _sag.y) / (front_axle + rear_axle) * 0.7, _whip * 0.75, lean + _whip * 0.85 + (PROP * figure.foot_down if rider or shown else 0.2))
 	# Turn around the rear axle, which keeps its height.
 	var axle := Vector3(0, wheel_radius, rear_axle)
 	model.rotation.x += wheelie
@@ -527,8 +545,8 @@ func update_view(delta: float) -> void:
 		model.position.y += 0.17 * absf(sin(lean))
 	_animate(delta)
 	_squash()
-	figure.visible = rider != null and (chase or crashed)
-	if rider and not crashed:
+	figure.visible = shown or rider != null and (chase or crashed)
+	if (rider or shown) and not crashed:
 		figure.pose(self, _grips, _pegs, delta)
 	_soil(delta)
 	lamp.visible = rider != null and night > 0.15
@@ -538,11 +556,11 @@ func update_view(delta: float) -> void:
 	roost.emitting = grounded and water_depth < 0.4 and slip > 0.22 and rider != null
 	roost.color = Color(0.36, 0.22, 0.13).lerp(Color(0.10, 0.065, 0.04), smoothstep(0.1, 0.5, softness))
 	roost.initial_velocity_max = 4.0 + 6.0 * slip
-	var pace := clampf(absf(speed) / TOP_PATH, 0.0, 1.0)
+	var pace := clampf(absf(speed) / float(spec.top_path), 0.0, 1.0)
 	engine.update(self, _throttle, delta)
 	if rider and not crashed and slip > 0.3 and grounded:
 		Pad.rumble(0.35 * slip, 0.0, 0.1)
-	if rider:
+	if rider and not shown:
 		_move_camera(delta, pace)
 
 

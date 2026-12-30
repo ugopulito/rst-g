@@ -9,6 +9,8 @@ uniform float metal = 0.0;
 uniform float rough = 0.5;
 // 0 plain, 1 bodywork, 2 jersey, 3 trousers, 4 helmet, 5 seat or glove grain.
 uniform int pattern = 0;
+// Jersey: 0 chevrons, 1 hoops, 2 plain, 3 checkers.
+uniform int style = 0;
 uniform float cloth = 0.0;
 // Height span over which mud climbs, in metres from the ground.
 uniform float mud_top = 1.1;
@@ -63,8 +65,18 @@ void fragment() {
 	} else if (pattern == 2) {
 		// Darker sleeves, chevrons over the chest.
 		float sleeve = band(ax * 0.7 + (1.45 - rest.z) * 0.7, 0.20, 9.0) * step(0.17, ax);
-		c = mix(c, trim, band(rest.z + ax * 0.55, 1.33, 1.375));
-		c = mix(c, accent, band(rest.z + ax * 0.55, 1.295, 1.318));
+		if (style == 0) {
+			c = mix(c, trim, band(rest.z + ax * 0.55, 1.33, 1.375));
+			c = mix(c, accent, band(rest.z + ax * 0.55, 1.295, 1.318));
+		} else if (style == 1) {
+			c = mix(c, trim, band(rest.z, 1.32, 1.37) + band(rest.z, 1.18, 1.23));
+			c = mix(c, accent, band(rest.z, 1.26, 1.29));
+		} else if (style == 3) {
+			vec2 sq = rest.xz / 0.055;
+			vec2 w = fwidth(sq) + 1e-4;
+			vec2 tri = 2.0 * (abs(fract((sq - 0.5 * w) * 0.5) - 0.5) - abs(fract((sq + 0.5 * w) * 0.5) - 0.5)) / w;
+			c = mix(c, trim, (0.5 - 0.5 * tri.x * tri.y) * band(rest.z, 1.17, 1.39));
+		}
 		c = mix(c, trim * 0.95, sleeve);
 		float along = (ax - rest.z) * 0.7071;
 		c = mix(c, base, band(along, -0.50, -0.44) * sleeve);

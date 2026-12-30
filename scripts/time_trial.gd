@@ -1,6 +1,6 @@
 class_name TimeTrial
 extends Node3D
-## Timed laps of the circuit: twelve gates to pass in order, a flying start, the
+## Timed laps of the chosen circuit: gates to pass in order, a flying start, the
 ## gap at each gate, and the best lap replayed by a ghost bike. The clock starts
 ## by itself when the start line is crossed the right way.
 
@@ -15,8 +15,11 @@ const RUN_UP := 22.0
 const STEP := 0.05
 const STRIDE := 7
 
-## Best lap kept between runs; tests use their own file.
+## Best lap kept between runs, one file per circuit and bike; tests use their own.
 var file := "user://best_lap.dat"
+var circuit := 0
+## The circuit as points two metres apart, for the map.
+var trace := PackedVector2Array()
 var running := false
 var time := 0.0
 var last := 0.0
@@ -26,6 +29,7 @@ var next := 0
 ## Gap to the best lap at the last gate, INF when unknown.
 var gap := INF
 var _bike: Motorcycle
+var _data: WorldData
 var _gates: Array[Transform3D] = []
 var _posts: Array[Array] = []
 var _splits := PackedFloat32Array()
@@ -34,6 +38,8 @@ var _track := PackedFloat32Array()
 var _best_track := PackedFloat32Array()
 var _before := Vector3.INF
 var _ghost: Node3D
+## Holds the gates of the circuit in use.
+var _stage: Node3D
 var _ghost_mat := StandardMaterial3D.new()
 var _meshes := {}
 var _idle: ShaderMaterial
@@ -43,29 +49,63 @@ var _beep := AudioStreamPlayer.new()
 
 func build(data: WorldData, bike: Motorcycle) -> void:
 	_bike = bike
+	_data = data
 	_load_parts()
-	var n := WorldData.LOOP.size()
-	for k in n:
-		var at := WorldData.LOOP[k]
-		var way := (WorldData.loop_at(k, 0.02) - WorldData.loop_at(k - 1, 0.98)).normalized()
-		# Local -Z points along the lap.
-		var gate := Transform3D(Basis.looking_at(Vector3(way.x, 0, way.y)), Vector3(at.x, 0, at.y))
-		gate.origin.y = data.height_at(at.x, at.y)
-		_gates.append(gate)
-		_posts.append(_build_gate(data, gate, k == 0))
-	_ghost = (load("res://assets/vehicles/enduro.glb") as PackedScene).instantiate()
+	_ghost = Node3D.new()
+	_stage = Node3D.new()
+	add_child(_ghost)
+	add_child(_stage)
 	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ghost_mat.albedo_color = Color(0.55, 0.85, 1.0, 0.3)
-	for mi: MeshInstance3D in _ghost.find_children("*", "MeshInstance3D", true, false):
-		mi.material_override = _ghost_mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_ghost)
 	_beep.stream = _tone()
 	_beep.volume_db = -12.0
 	add_child(_beep)
+	choose(circuit, 0)
+
+
+## Sets the gates of a circuit up and finds the best lap done there with a bike.
+func choose(c: int, bike: int) -> void:
+	circuit = c
+	trace = WorldData.trace(c)
+	for old in _stage.get_children():
+		_stage.remove_child(old)
+		old.free()
+	_gates.clear()
+	_posts.clear()
+	for k in (WorldData.CIRCUITS[c].gates as Array).size():
+		var at := WorldData.loop_at(k, 0.0, c)
+		var way := (WorldData.loop_at(k, 0.02, c) - WorldData.loop_at(k - 1, 0.98, c)).normalized()
+		# Local -Z points along the lap.
+		var gate := Transform3D(Basis.looking_at(Vector3(way.x, 0, way.y)), Vector3(at.x, 0, at.y))
+		gate.origin.y = _data.height_at(at.x, at.y)
+		_gates.append(gate)
+		_posts.append(_build_gate(_data, gate, k == 0))
+	for old in _ghost.get_children():
+		old.free()
+	var model: Node3D = (load("res://assets/vehicles/enduro.glb") as PackedScene).instantiate()
+	_ghost.add_child(model)
+	Bikes.fit(model, bike)
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = _ghost_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The first pair keeps the name used before there was a choice.
+	file = "user://best_lap%s.dat" % ("" if c + bike == 0 else "_%d_%d" % [c, bike])
+	last = 0.0
+	best = 0.0
+	_best_splits.clear()
+	_best_track.clear()
 	_load()
-	_light()
+	stop()
+
+
+## Place of the ghost, or INF when there is none.
+func ghost_at() -> Vector3:
+	return _ghost.global_position if _ghost.visible else Vector3.INF
+
+
+func gate_at(k: int) -> Transform3D:
+	return _gates[k]
 
 
 ## Shows the ghost during the start-up views, to compile its shader.
@@ -80,13 +120,13 @@ func restart() -> void:
 	# Follow the circuit backwards from the line.
 	var left := RUN_UP
 	var t := 1.0
-	var p := WorldData.LOOP[0]
+	var p := WorldData.loop_at(0, 0.0, circuit)
 	while left > 0.0:
 		t -= 0.005
-		var q := WorldData.loop_at(-1, t)
+		var q := WorldData.loop_at(-1, t, circuit)
 		left -= p.distance_to(q)
 		p = q
-	var way := WorldData.loop_at(-1, t + 0.02) - p
+	var way := WorldData.loop_at(-1, t + 0.02, circuit) - p
 	_bike.place(Vector3(p.x, line.origin.y, p.y), atan2(-way.x, -way.y))
 	stop()
 
@@ -165,7 +205,7 @@ func _finish(lap: float) -> void:
 	_best_track = _track.duplicate()
 	var f := FileAccess.open(file, FileAccess.WRITE)
 	if f:
-		f.store_var({"gates": WorldData.LOOP, "time": best, "splits": _best_splits, "track": _best_track})
+		f.store_var({"gates": WorldData.CIRCUITS[circuit].gates, "time": best, "splits": _best_splits, "track": _best_track})
 
 
 func _load() -> void:
@@ -173,7 +213,7 @@ func _load() -> void:
 		return
 	var d: Variant = FileAccess.open(file, FileAccess.READ).get_var()
 	# A lap of another circuit means nothing.
-	if d is Dictionary and d.get("gates") == WorldData.LOOP:
+	if d is Dictionary and d.get("gates") == WorldData.CIRCUITS[circuit].gates:
 		best = d.time
 		_best_splits = d.splits
 		_best_track = d.track
@@ -272,7 +312,7 @@ func _part(id: String, t: Transform3D) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _meshes[id]
 	mi.visibility_range_end = 320.0
-	add_child(mi)
+	_stage.add_child(mi)
 	mi.global_transform = t
 	return mi
 

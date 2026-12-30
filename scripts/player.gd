@@ -18,6 +18,13 @@ var flying := false
 ## Water depth at the feet, set by main.gd.
 var water_depth := 0.0
 var riding := false
+## Held still while a menu is open.
+var held := false:
+	set(on):
+		held = on
+		set_process(not on)
+		set_physics_process(not on)
+		set_process_unhandled_input(not on)
 var _step := 0.0
 
 @onready var camera: Camera3D = $Camera

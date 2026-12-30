@@ -31,7 +31,8 @@ Mesures et captures : `tools/bench.gd`, lancé avec le Godot Windows sur cette c
 | Vol libre (monter / descendre) | F (Espace / Ctrl) |
 | Avancer l'heure | T : aube, midi, fin d'après-midi, coucher, nuit |
 | Qualité d'image | G : Fluide (FSR 1 à 59 %), Haute (FSR 2 à 77 %, par défaut), Ultra (FSR 2 à 100 %) ; choix conservé |
-| Course chronométrée | R : départ (ou recommencer). Passer les 12 portes dans l'ordre, la prochaine a des fanions jaunes ; le meilleur tour est rejoué par une moto fantôme |
+| Course chronométrée | R : départ (ou recommencer). Passer les portes dans l'ordre, la prochaine a des fanions jaunes ; le meilleur tour est rejoué par une moto fantôme |
+| Garage : circuit, moto, couleurs de la moto et du pilote | Tab (flèches pour choisir, Échap pour sortir) ; choix conservés |
 | Aide / libérer la souris | H / Échap |
 
 Manette (libellés Xbox) :
@@ -43,11 +44,12 @@ Manette (libellés Xbox) :
 | Regard / vue | stick droit / LB |
 | Monter, descendre, se relever | Y |
 | Heure, qualité, vol libre, course, aide | croix haut, bas, droite, gauche ; Start |
+| Garage | Back |
 
 ## Structure
 
 - `scenes/main.tscn` : scène principale (environnement, soleil, terrain, décor, herbe, joueur, HUD).
-- `scripts/` : `terrain.gd` (relief et collision), `scatter.gd` (arbres, buissons, rochers), `grass_field.gd` (herbe autour de la caméra), `daylight.gd` (cycle jour/nuit, 24 min réelles par jour, réglable sur le nœud `Sun`), `waterhole.gd` (mare et reflets), `campfire.gd` (feu, allumé la nuit), `soundscape.gd` (ambiance et pas), `player.gd`, `ground_deform.gd` (ornières : carte de 5 cm par point autour de la caméra, conservée pour la partie), `motorcycle.gd` (conduite, sauts, glisse, caméras ; scène `scenes/motorcycle.tscn`), `ride_sound.gd` (régime, boîte 5 rapports, bruits de la moto), `graphics.gd` (niveaux de qualité, `LEVELS`), `time_trial.gd` (course : portes, chrono, fantôme ; record dans `user://best_lap.dat`), `pad.gd` (manette utilisée, vibrations), `rider.gd` (postures du pilote : assis, debout, virage jambe sortie, réception, pied à terre), `gear.gd` (couleurs de la moto et du pilote), `world_data.gd` (format des données générées).
+- `scripts/` : `terrain.gd` (relief et collision), `scatter.gd` (arbres, buissons, rochers), `grass_field.gd` (herbe autour de la caméra), `daylight.gd` (cycle jour/nuit, 24 min réelles par jour, réglable sur le nœud `Sun`), `waterhole.gd` (mare et reflets), `campfire.gd` (feu, allumé la nuit), `soundscape.gd` (ambiance et pas), `player.gd`, `ground_deform.gd` (ornières : carte de 5 cm par point autour de la caméra, conservée pour la partie), `motorcycle.gd` (conduite, sauts, glisse, caméras ; scène `scenes/motorcycle.tscn`), `ride_sound.gd` (régime, boîte 5 rapports, bruits de la moto), `graphics.gd` (niveaux de qualité, `LEVELS`), `time_trial.gd` (course : portes, chrono, fantôme ; un record par circuit et par moto dans `user://`), `minimap.gd` (portion de piste autour de la moto seulement), `garage.gd` (menu de choix), `bikes.gd` (caractère de chaque moto, `LIST`), `pad.gd` (manette utilisée, vibrations), `rider.gd` (postures du pilote : assis, debout, virage jambe sortie, réception, pied à terre), `gear.gd` (couleurs de la moto et du pilote), `world_data.gd` (format des données générées).
 - `shaders/` : terrain, herbe, feuillage, objets, ciel ; `lod.gdshaderinc` gère les niveaux de détail.
 - `assets/generated/` : monde et végétation produits par `tools/bake_world.gd`. Ne pas éditer à la main.
 
@@ -57,6 +59,7 @@ Manette (libellés Xbox) :
 python3 tools/fetch_assets.py                               # télécharge les assets de assets/manifest.json
 python3 tools/fetch_sounds.py                               # télécharge et prépare les sons (boucles)
 godot --headless --audio-driver Dummy --path . -s tools/build_ride_sounds.gd  # sons de la moto, après fetch_sounds.py
+godot --headless --audio-driver Dummy --path . -s tools/build_earth_sounds.gd # bruits de la terre (roulement, glisse), calculés
 godot --headless --path . --import                          # importe les assets
 godot --headless --path . -s tools/bake_world.gd            # régénère le monde (10 s)
 blender --background --python tools/build_bike.py -- assets/vehicles/enduro.glb    # modélise la moto
@@ -77,7 +80,7 @@ godot --headless --audio-driver Dummy --path . -s tools/tests/falls_tricks.gd  #
 godot --headless --audio-driver Dummy --path . -s tools/tests/free_ride.gd -- 1  # fréquence des chutes (graine)
 ```
 
-`tools/tests/pad.gd` (manette simulée, régime moteur, qualité) et `tools/tests/time_trial.gd` (deux tours en pilote automatique) se lancent de la même façon.
+`tools/tests/pad.gd` (manette simulée, régime moteur, qualité) et `tools/tests/time_trial.gd -- <circuit> <moto>` (deux tours en pilote automatique), `tools/tests/garage.gd` (menu et minimap) et `tools/tests/sound_mix.gd` (niveaux des sons) se lancent de la même façon.
 
 Performances, avec affichage (Godot Windows, jamais depuis WSL) : `-s tools/tests/perf_compare.gd -- <dossier>` (coût de chaque effet) et `-s tools/tests/perf_hitches.gd -- <dossier>` (cause des images lentes). Résultats en `.txt` dans le dossier.
 
@@ -85,7 +88,7 @@ Performances, avec affichage (Godot Windows, jamais depuis WSL) : `-s tools/test
 
 - Touches et boutons : actions de `project.godot` (`[input]`), jamais de touche lue en dur.
 - Un maillage qui suit la caméra appelle `RenderingServer.instance_teleport()` à chaque saut, sinon FSR 2 laisse des traînées.
-- Circuit tout-terrain de 800 m (`LOOP` dans `world_data.gd`) ; `WorldData.mud` donne la mollesse du sol, lue par le rendu, les ornières et la conduite.
+- Quatre circuits tout-terrain de 700 à 1360 m (`CIRCUITS` dans `world_data.gd`), tous creusés dans la même carte : relancer `bake_world.gd` après une modification ; `WorldData.mud` donne la mollesse du sol, lue par le rendu, les ornières et la conduite.
 - Le terrain est sur la couche de collision 2 : la moto lit la carte de hauteur et ne heurte que la couche 1 (arbres, rochers).
 - Carte de 1024 m, 1 échantillon par mètre, centrée sur l'origine ; joueur limité à ±488 m.
 - Un `MultiMesh` = une allocation GPU : garder de grandes tuiles, sinon le chargement explose.

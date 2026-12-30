@@ -21,8 +21,14 @@ const TRAILS := [
 	[Vector2(0, 30), Vector2(20, 110), Vector2(50, 190), Vector2(65, 230)],
 	[Vector2(-15, -40), Vector2(-38, -34), Vector2(-60, -26)],
 ]
-## Closed dirt circuit, smoothed by a spline.
-const LOOP := WorldData.LOOP
+## Obstacles of each circuit, repeated along the lap (metres): period, ramp (start,
+## lip, foot, height), hump (start, end, height), whoops (start, end, height).
+const PROFILES := [
+	{"period": 118.0, "ramp": [40.0, 50.0, 54.0, 1.55], "hump": [62.0, 74.0, 0.9], "whoops": [84.0, 112.0, 0.30]},
+	{"period": 164.0, "ramp": [50.0, 62.0, 67.0, 1.8], "hump": [85.0, 103.0, 1.1], "whoops": [125.0, 146.0, 0.25]},
+	{"period": 84.0, "ramp": [22.0, 29.0, 33.0, 0.9], "hump": [40.0, 49.0, 0.6], "whoops": [58.0, 79.0, 0.32]},
+	{"period": 190.0, "ramp": [60.0, 73.0, 79.0, 1.9], "hump": [100.0, 122.0, 1.3], "whoops": [145.0, 173.0, 0.28]},
+]
 ## Half width of the circuit, then of its shoulders.
 const LOOP_WIDTH := Vector2(2.3, 5.5)
 ## Acacia variants: seed, height, crown radius, pads, trunk ratio.
@@ -53,10 +59,11 @@ var rows_m: Array[PackedByteArray] = []
 var data := WorldData.new()
 var shade := PackedFloat32Array()
 var pond_level := 0.0
-## Distance to the circuit and distance run along it, per map sample.
+## Distance to the nearest circuit, distance run along it and its index, per map sample.
 var loop_dist := PackedFloat32Array()
 var loop_run := PackedFloat32Array()
-var loop_length := 0.0
+var loop_id := PackedByteArray()
+var loop_length := PackedFloat32Array()
 var rows_w: Array[PackedByteArray] = []
 var n_gully := _noise(7, 1.0 / 150.0, 2)
 var n_wet := _noise(8, 1.0 / 60.0, 2)
@@ -83,44 +90,61 @@ func trail_dist(x: float, z: float) -> float:
 	return best
 
 
-## Splats the circuit into the distance fields, half a metre at a time.
+## Splats the circuits into the distance fields, half a metre at a time.
 func _trace_loop() -> void:
 	loop_dist.resize(SIZE * SIZE)
 	loop_dist.fill(99.0)
 	loop_run.resize(SIZE * SIZE)
-	var n := LOOP.size()
-	var last := LOOP[0]
-	for k in n:
-		var steps := int(LOOP[k].distance_to(LOOP[(k + 1) % n]) * 1.6)
-		for t in steps:
-			var p := WorldData.loop_at(k, t / float(steps))
-			loop_length += p.distance_to(last)
-			last = p
-			for j in range(int(p.y - ORIGIN) - 22, int(p.y - ORIGIN) + 23):
-				for i in range(int(p.x - ORIGIN) - 22, int(p.x - ORIGIN) + 23):
-					var d := p.distance_to(Vector2(i + ORIGIN, j + ORIGIN))
-					if d < loop_dist[j * SIZE + i]:
-						loop_dist[j * SIZE + i] = d
-						loop_run[j * SIZE + i] = loop_length
+	loop_id.resize(SIZE * SIZE)
+	for c in WorldData.CIRCUITS.size():
+		var gates: Array = WorldData.CIRCUITS[c].gates
+		var n := gates.size()
+		var last: Vector2 = gates[0]
+		var length := 0.0
+		for k in n:
+			var steps := int(gates[k].distance_to(gates[(k + 1) % n]) * 1.6)
+			for t in steps:
+				var p := WorldData.loop_at(k, t / float(steps), c)
+				length += p.distance_to(last)
+				last = p
+				for j in range(int(p.y - ORIGIN) - 22, int(p.y - ORIGIN) + 23):
+					for i in range(int(p.x - ORIGIN) - 22, int(p.x - ORIGIN) + 23):
+						var d := p.distance_to(Vector2(i + ORIGIN, j + ORIGIN))
+						if d < loop_dist[j * SIZE + i]:
+							loop_dist[j * SIZE + i] = d
+							loop_run[j * SIZE + i] = length
+							loop_id[j * SIZE + i] = c
+		loop_length.append(length)
 
 
 func circuit(x: float, z: float) -> float:
-	return loop_dist[clampi(roundi(z - ORIGIN), 0, SIZE - 1) * SIZE + clampi(roundi(x - ORIGIN), 0, SIZE - 1)]
+	return loop_dist[_sample(x, z)]
 
 
-## Jumps, whoops and rollers along the circuit.
-func circuit_profile(run: float) -> float:
-	var lap := fposmod(run, 118.0)
-	var h := 0.0
-	if lap > 40.0 and lap < 50.0:
-		h = 1.55 * smoothstep(40.0, 50.0, lap)
-	elif lap >= 50.0 and lap < 54.0:
-		h = 1.55 * (1.0 - smoothstep(50.0, 54.0, lap))
-	elif lap > 62.0 and lap < 74.0:
-		h = 0.9 * sin((lap - 62.0) / 12.0 * PI)
-	elif lap > 84.0 and lap < 112.0:
-		h = 0.30 * (0.5 - 0.5 * cos((lap - 84.0) / 7.0 * TAU))
-	return h
+func _sample(x: float, z: float) -> int:
+	return clampi(roundi(z - ORIGIN), 0, SIZE - 1) * SIZE + clampi(roundi(x - ORIGIN), 0, SIZE - 1)
+
+
+## Jumps, whoops and rollers along circuit c.
+func circuit_profile(run: float, c: int) -> float:
+	var f: Dictionary = PROFILES[c]
+	var period: float = f.period
+	if c > 0:
+		# A whole number of periods, so that nothing is cut at the line.
+		run *= roundf(loop_length[c] / period) * period / loop_length[c]
+	var lap := fposmod(run, period)
+	var ramp: Array = f.ramp
+	var hump: Array = f.hump
+	var whoops: Array = f.whoops
+	if lap > ramp[0] and lap < ramp[1]:
+		return ramp[3] * smoothstep(ramp[0], ramp[1], lap)
+	if lap >= ramp[1] and lap < ramp[2]:
+		return ramp[3] * (1.0 - smoothstep(ramp[1], ramp[2], lap))
+	if lap > hump[0] and lap < hump[1]:
+		return hump[2] * sin((lap - hump[0]) / (hump[1] - hump[0]) * PI)
+	if lap > whoops[0] and lap < whoops[1]:
+		return whoops[2] * (0.5 - 0.5 * cos((lap - whoops[0]) / 7.0 * TAU))
+	return 0.0
 
 
 func kopje(x: float, z: float) -> float:
@@ -174,10 +198,10 @@ func _row(j: int) -> void:
 		var on_loop := 1.0 - smoothstep(LOOP_WIDTH.x, LOOP_WIDTH.y, ld)
 		var wet := 0.0
 		if ld < 9.0:
-			var run := loop_run[j * SIZE + i]
+			var bump := circuit_profile(loop_run[j * SIZE + i], loop_id[j * SIZE + i])
 			# Mud where the ground stays damp, never on the take-offs.
-			wet = smoothstep(-0.05, 0.22, n_wet.get_noise_2d(x, z)) * (1.0 - smoothstep(1.4, 4.2, ld)) * smoothstep(0.0, 0.5, 0.6 - circuit_profile(run))
-			hr[i] += circuit_profile(run) * (1.0 - smoothstep(2.2, 5.0, ld)) + 0.35 * smoothstep(2.4, 3.6, ld) * (1.0 - smoothstep(3.6, 6.5, ld)) - 0.18 * wet
+			wet = smoothstep(-0.05, 0.22, n_wet.get_noise_2d(x, z)) * (1.0 - smoothstep(1.4, 4.2, ld)) * smoothstep(0.0, 0.5, 0.6 - bump)
+			hr[i] += bump * (1.0 - smoothstep(2.2, 5.0, ld)) + 0.35 * smoothstep(2.4, 3.6, ld) * (1.0 - smoothstep(3.6, 6.5, ld)) - 0.18 * wet
 		var trail := maxf(1.0 - smoothstep(0.9, 2.6, trail_dist(x, z)), on_loop)
 		var sand := 1.0 - smoothstep(4.0, 9.0, river_dist(x, z) + n_small.get_noise_2d(x, z) * 3.0)
 		var bare := smoothstep(0.17, 0.46, n_patch.get_noise_2d(x, z) + 0.25 * n_small.get_noise_2d(x, z))
@@ -222,7 +246,7 @@ func _bake_maps() -> void:
 	rows_h.resize(SIZE)
 	rows_m.resize(SIZE)
 	rows_w.resize(SIZE)
-	print("circuit ", roundi(loop_length), " m")
+	print("circuits ", loop_length, " m")
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_row, SIZE))
 	var hb := PackedByteArray()
 	var mb := PackedByteArray()
@@ -245,6 +269,11 @@ func _put(kind: String, x: float, z: float, scale: float, variant: int, sink := 
 	if POND.distance_to(Vector2(x, z)) < POND_CLEAR and kind != "stone" or CAMP.distance_to(Vector2(x, z)) < 4.0:
 		return
 	if circuit(x, z) < {"stone": 0.0, "branch": 3.0, "bush": 4.0}.get(kind, 5.0) and maxf(absf(x), absf(z)) < 510.0:
+		if loop_id[_sample(x, z)] > 0:
+			# Same draws as a placed item: a new circuit leaves the rest of the world alone.
+			rng.randf()
+			rng.randfn()
+			rng.randfn()
 		return
 	var y := data.height_at(x, z) if maxf(absf(x), absf(z)) < 510.0 else height(x, z)
 	# Fetch, append, store back: packed arrays are values in dictionaries.
@@ -267,7 +296,7 @@ func _scatter() -> void:
 	var grid := {}
 	var try_tree := func(x: float, z: float, variant: int, scale: float) -> bool:
 		var r: float = ACACIAS[variant][2] * scale
-		if POND.distance_to(Vector2(x, z)) < POND_CLEAR + 3.0 or CAMP.distance_to(Vector2(x, z)) < 6.0 or circuit(x, z) < 5.5:
+		if POND.distance_to(Vector2(x, z)) < POND_CLEAR + 3.0 or CAMP.distance_to(Vector2(x, z)) < 6.0 or circuit(x, z) < 5.5 and loop_id[_sample(x, z)] == 0:
 			return false
 		var cell := Vector2i(floori(x / 16.0), floori(z / 16.0))
 		for dz in [-1, 0, 1]:
@@ -278,7 +307,8 @@ func _scatter() -> void:
 		grid.get_or_add(cell, []).append(Vector3(x, z, r))
 		trees.append(Vector3(x, z, r))
 		_put("acacia", x, z, scale, variant, 0.0, 0.03)
-		_splat_shade(x, z, r * 1.15)
+		if circuit(x, z) >= 5.0:
+			_splat_shade(x, z, r * 1.15)
 		return true
 	# Framing trees around the starting clearing.
 	for t: Array in [[7.5, 12.0, 1, 1.0], [-15.0, 14.0, 0, 1.1], [-20.0, 1.0, 2, 1.1], [-9.0, -17.0, 3, 0.9], [22.0, -4.0, 3, 1.0], [6.0, -22.0, 4, 1.1]]:

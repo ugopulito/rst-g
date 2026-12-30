@@ -11,13 +11,15 @@ const WARM_VIEWS: Array[Vector3] = [
 ]
 const WARM_FRAMES := 3
 const HELP_KEYS := "ZQSD marcher ou conduire   Maj courir ou lever la roue avant   A salto   Espace sauter ou freiner   E moto   C vue   F vol libre
-R course chronométrée   T changer l'heure   G qualité d'image   Échap souris   H masquer l'aide"
+R course chronométrée   T changer l'heure   Tab garage   G qualité d'image   Échap souris   H masquer l'aide"
 const HELP_PAD := "Moto : RT gaz   LT frein   stick gauche tourner   A lever la roue avant   B déraper   X salto   Y monter ou descendre   LB vue
-À pied : stick gauche marcher   RB courir   A sauter   Croix : gauche course chronométrée, haut heure, bas qualité, droite vol libre   Start masquer l'aide"
+À pied : stick gauche marcher   RB courir   A sauter   Croix : gauche course chronométrée, haut heure, bas qualité, droite vol libre   Back garage   Start masquer l'aide"
 
 var _frames := 0
 var _fading := false
 var _scout := Camera3D.new()
+## Circuit in use when the garage was opened.
+var _circuit := 0
 
 @onready var cover: ColorRect = $HUD/Cover
 @onready var player: Player = $Player
@@ -35,6 +37,8 @@ var _scout := Camera3D.new()
 @onready var gauge: Label = $HUD/Gauge
 @onready var help: Label = $HUD/Help
 @onready var toast: Label = $HUD/Toast
+@onready var garage: Garage = $HUD/Garage
+@onready var minimap: Minimap = $HUD/Minimap
 
 
 func _ready() -> void:
@@ -50,6 +54,13 @@ func _ready() -> void:
 	fire.build(DATA)
 	trial.build(DATA, moto)
 	trial.told.connect(_say)
+	garage.restore()
+	garage.changed.connect(_on_choice)
+	garage.closed.connect(_leave_garage)
+	trial.choose(garage.choice.circuit, garage.choice.bike)
+	moto.equip(garage.choice.bike)
+	_paint()
+	minimap.setup(trial, moto)
 	graphics.restore()
 	_show_keys()
 	player.stepped.connect(_on_step)
@@ -109,15 +120,18 @@ func _drive(delta: float) -> void:
 	moto.update_view(delta)
 	if moto.crashed and moto.down > 3.6:
 		_remount()
-	hint.visible = not player.riding and not player.flying and moto.near(player.global_position)
-	gauge.visible = player.riding
+	if garage.visible:
+		garage.watch(p, DATA.height_at, delta)
+	hint.visible = not garage.visible and not player.riding and not player.flying and moto.near(player.global_position)
+	gauge.visible = player.riding and not garage.visible
+	minimap.visible = gauge.visible
 	_show_lap()
 	gauge.text = "%d km/h" % roundi(absf(moto.speed) * 3.6)
 
 
 ## Clock, gap at the last gate, then the best lap.
 func _show_lap() -> void:
-	lap.visible = player.riding and (trial.running or trial.best > 0.0)
+	lap.visible = gauge.visible and (trial.running or trial.best > 0.0)
 	if not lap.visible:
 		return
 	var lines := PackedStringArray()
@@ -129,6 +143,44 @@ func _show_lap() -> void:
 		lines.append("Record " + TimeTrial.clock(trial.best))
 	lap.text = "\n".join(lines)
 	lap.modulate = Color.WHITE if trial.gap == INF else Color(0.6, 1.0, 0.6) if trial.gap <= 0.0 else Color(1.0, 0.72, 0.6)
+
+
+## Opens the menu, at a standstill: it holds the bike and the rider where they are.
+func _enter_garage() -> void:
+	if moto.crashed or player.riding and absf(moto.speed) > 4.0:
+		_say("Arrête-toi pour ouvrir le garage")
+		return
+	trial.stop()
+	player.held = true
+	moto.shown = true
+	moto.hold()
+	help.hide()
+	_circuit = garage.choice.circuit
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	garage.open(Pad.used)
+
+
+func _leave_garage() -> void:
+	player.held = false
+	moto.shown = false
+	moto.set_physics_process(true)
+	player.camera.make_current()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	# Another circuit starts elsewhere on the map.
+	if garage.choice.circuit != _circuit:
+		_restart()
+
+
+func _on_choice(id: String) -> void:
+	if id == "circuit" or id == "bike":
+		trial.choose(garage.choice.circuit, garage.choice.bike)
+	if id == "bike":
+		moto.equip(garage.choice.bike)
+	_paint()
+
+
+func _paint() -> void:
+	Gear.paint(moto, garage.looks())
 
 
 ## Fades to black while the rider gets back on.
@@ -177,7 +229,14 @@ func _show_keys() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("next_hour"):
+	if event.is_action_pressed("garage"):
+		if garage.visible:
+			garage.close()
+		elif not _scout and not _fading:
+			_enter_garage()
+	elif garage.visible:
+		return
+	elif event.is_action_pressed("next_hour"):
 		_say(daylight.next_hour())
 	elif event.is_action_pressed("mount"):
 		if moto.crashed:

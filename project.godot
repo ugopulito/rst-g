@@ -123,6 +123,10 @@ quality={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":71), Object(InputEventJoypadButton,"device":-1,"button_index":12)]
 }
+garage={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194306), Object(InputEventJoypadButton,"device":-1,"button_index":4)]
+}
 help={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":72), Object(InputEventJoypadButton,"device":-1,"button_index":6)]

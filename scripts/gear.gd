@@ -1,5 +1,6 @@
 class_name Gear
-## Look of the bike and of the rider: change the colours here.
+## Look of the bike and of the rider: default colours here, then the choices made in
+## the garage.
 
 const MAIN := Color(0.03, 0.20, 0.62)
 const LIGHT := Color(0.86, 0.87, 0.86)
@@ -18,6 +19,28 @@ const LOOKS := {
 	"helmet": {"base": LIGHT, "trim": MAIN, "rough": 0.18, "pattern": 4}, "chin": {"base": LIGHT, "rough": 0.2}, "peak": {"base": MAIN, "rough": 0.3},
 	"goggles": {"base": Color(0.05, 0.05, 0.05), "rough": 0.6}, "lens": {"base": Color(0.35, 0.16, 0.04), "metal": 0.8, "rough": 0.06}, "balaclava": {"base": Color(0.03, 0.03, 0.03), "rough": 0.9},
 }
+
+
+## Colours offered in the garage.
+const PALETTE: Array[Array] = [
+	["Bleu", MAIN], ["Blanc", LIGHT], ["Orange", ACCENT], ["Jaune", Color(1.0, 0.72, 0.0)], ["Noir", Color(0.04, 0.04, 0.045)], ["Rouge", Color(0.62, 0.03, 0.03)],
+	["Vert", Color(0.10, 0.42, 0.08)], ["Turquoise", Color(0.02, 0.45, 0.48)], ["Violet", Color(0.26, 0.07, 0.48)], ["Rose", Color(0.85, 0.16, 0.42)], ["Gris", Color(0.30, 0.31, 0.33)], ["Sable", Color(0.62, 0.47, 0.28)],
+]
+## Drawings of the jersey, in the order of `style` in the shader.
+const STYLES: Array[String] = ["Chevrons", "Bandes", "Uni", "Damier"]
+
+
+static func colour(i: int) -> Color:
+	return PALETTE[i][1]
+
+
+## Changes materials already in place: material name -> shader parameters.
+static func paint(root: Node, looks: Dictionary) -> void:
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var id := mi.mesh.surface_get_material(s).resource_name
+			for k: String in looks.get(id, {}):
+				(mi.get_surface_override_material(s) as ShaderMaterial).set_shader_parameter(k, looks[id][k])
 
 
 static func dress(root: Node, mud_top: float) -> void:

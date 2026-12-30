@@ -21,6 +21,9 @@ var playing := false
 var _revs := IDLE
 var _gear := 0
 var _cut := 0.0
+## Seconds since the wheels left the ground, and engine note of the bike.
+var _air := 0.0
+var _tone := 1.0
 var _load := 0.0
 var _wet := false
 var _pull: Array[AudioStreamPlayer3D] = []
@@ -42,8 +45,8 @@ func _ready() -> void:
 	for k in PULL.size():
 		_pull.append(_player(PULL[k], BUS))
 		_coast.append(_player(COAST[k], BUS))
-	_slide = _player("slide")
-	_roll = _player("roll")
+	_slide = _player("earth_slide")
+	_roll = _player("earth_roll")
 	_hits = {"landing": _player("thud"), "bike": _player("thud"), "body": _player("thud"), "splash": _player("splash")}
 	_wind.stream = load("res://assets/sounds/wind.wav")
 	_wind.pitch_scale = 1.5
@@ -88,6 +91,8 @@ func update(bike: Motorcycle, throttle: float, delta: float) -> void:
 	if not playing:
 		return
 	var v := absf(bike.speed)
+	_tone = bike.spec.tone
+	_air = 0.0 if bike.grounded else _air + delta
 	_turn(bike, v, throttle, delta)
 	_load = lerpf(_load, throttle, minf(delta * 12.0, 1.0))
 	# Off the throttle the exhaust is quieter and duller.
@@ -95,15 +100,17 @@ func update(bike: Motorcycle, throttle: float, delta: float) -> void:
 	var level := lerpf(0.75, 1.0, _revs / LIMIT) * (0.3 if _cut > 0.0 else 1.0)
 	_mix(_pull, level * 0.72 * sin(_load * PI * 0.5))
 	_mix(_coast, level * 0.28 * cos(_load * PI * 0.5))
-	var pace := clampf(v / Motorcycle.TOP_PATH, 0.0, 1.0)
-	var touching := float(bike.grounded)
-	var drag := clampf(bike.velocity.length() / 8.0, 0.0, 1.0) if bike.crashed else smoothstep(2.0, 8.0, absf(bike.sliding))
-	# Only a real sideways slide is heard, not the wheel spinning under power.
-	_fade(_slide, (1.2 if bike.crashed else 0.55) * drag * touching, delta)
-	_slide.pitch_scale = lerpf(1.1, 0.75, bike.softness)
-	_fade(_roll, 0.3 * sqrt(pace) * touching, delta)
-	_roll.pitch_scale = 0.85 + 0.5 * pace
-	_wind.volume_db = linear_to_db(maxf(0.8 * pace * pace, 0.0001))
+	var pace := clampf(v / float(bike.spec.top_path), 0.0, 1.0)
+	# The ground is still heard over a short hop, instead of cutting in and out.
+	var touching := 1.0 - smoothstep(0.12, 0.35, _air)
+	var drag := clampf(bike.velocity.length() / 8.0, 0.0, 1.0) if bike.crashed else smoothstep(3.5, 12.0, absf(bike.sliding))
+	# Only a real sideways slide is heard, under the engine: turning on the throttle
+	# alone drifts at 3 m/s.
+	_fade(_slide, (0.5 if bike.crashed else 0.20) * drag * touching, delta)
+	_slide.pitch_scale = lerpf(1.05, 0.8, bike.softness)
+	_fade(_roll, 0.08 * sqrt(pace) * touching, delta)
+	_roll.pitch_scale = 0.9 + 0.3 * pace
+	_wind.volume_db = linear_to_db(maxf(0.35 * pace * pace, 0.0001))
 	var wet := bike.water_depth > 0.12
 	if wet and not _wet and v > 2.5:
 		hit("splash", v / 14.0)
@@ -118,7 +125,7 @@ func _mix(takes: Array[AudioStreamPlayer3D], level: float) -> void:
 		var high: float = takes[k + 1].stream.get_meta("hz")
 		place += clampf(log(_revs / low) / log(high / low), 0.0, 1.0)
 	for k in takes.size():
-		takes[k].pitch_scale = _revs / float(takes[k].stream.get_meta("hz"))
+		takes[k].pitch_scale = _revs * _tone / float(takes[k].stream.get_meta("hz"))
 		takes[k].volume_db = linear_to_db(maxf(level * sin(maxf(1.0 - absf(place - k), 0.0) * PI * 0.5), 0.0001))
 
 
@@ -129,7 +136,7 @@ func _turn(bike: Motorcycle, v: float, throttle: float, delta: float) -> void:
 	if bike.crashed:
 		_gear = 0
 	elif bike.grounded:
-		goal = LIMIT * v / GEARS[_gear]
+		goal = LIMIT * v / (GEARS[_gear] * float(bike.spec.top_path) / 43.0)
 		if _cut <= 0.0:
 			if goal > SHIFT_UP and _gear < GEARS.size() - 1:
 				_gear += 1
@@ -139,7 +146,8 @@ func _turn(bike: Motorcycle, v: float, throttle: float, delta: float) -> void:
 		# The clutch slips when pulling away, and a spinning wheel revs up.
 		goal = maxf(goal, IDLE + 27.0 * throttle) + 26.0 * bike.slip * throttle
 	else:
-		goal = lerpf(24.0, LIMIT, throttle)
+		# Over a bump the engine keeps its revs; only a real jump lets it climb or drop.
+		goal = lerpf(_revs, lerpf(maxf(_revs - 10.0, 24.0), minf(_revs + 12.0, LIMIT - 4.0), throttle), smoothstep(0.15, 0.6, _air))
 	goal = clampf(goal, IDLE, LIMIT)
 	if goal >= LIMIT - 1.0:
 		# Bouncing on the limiter.
@@ -148,4 +156,4 @@ func _turn(bike: Motorcycle, v: float, throttle: float, delta: float) -> void:
 
 
 func _fade(p: AudioStreamPlayer3D, level: float, delta: float) -> void:
-	p.volume_db = linear_to_db(lerpf(db_to_linear(p.volume_db), maxf(level, 0.0001), minf(delta * 14.0, 1.0)))
+	p.volume_db = linear_to_db(lerpf(db_to_linear(p.volume_db), maxf(level, 0.0001), minf(delta * 7.0, 1.0)))
