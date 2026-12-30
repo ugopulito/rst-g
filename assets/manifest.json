@@ -1,0 +1,23 @@
+{
+  "models": {
+    "namaqualand_boulder_03": "2k",
+    "namaqualand_boulder_04": "2k",
+    "namaqualand_boulder_06": "2k",
+    "namaqualand_cliff_01": "2k",
+    "namaqualand_stones_01": "1k",
+    "wild_rooibos_bush": "1k",
+    "dead_tree_trunk_02": "2k",
+    "dry_branches_medium_01": "1k"
+  },
+  "textures": {
+    "withered_grass": "2k",
+    "dry_ground_rocks": "2k",
+    "coast_sand_01": "2k",
+    "bark_willow_02": "2k"
+  },
+  "maps": {
+    "jacaranda_tree": {"leaves_diff": "2k", "leaves_alpha": "2k"},
+    "searsia_lucida": {"Diffuse": "1k", "Alpha": "1k"},
+    "wild_rooibos_bush": {"Alpha": "1k"}
+  }
+}

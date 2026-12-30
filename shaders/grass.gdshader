@@ -1,0 +1,80 @@
+shader_type spatial;
+render_mode cull_disabled;
+// Tufts from a tiled MultiMesh that follows the camera; height, density and
+// colour are all read from the baked maps, so nothing is streamed by the CPU.
+#include "ground.gdshaderinc"
+
+global uniform vec3 view_pos;
+uniform sampler2D height_map : filter_nearest, repeat_disable;
+uniform sampler2D mask_map : filter_linear, repeat_disable;
+uniform float ring_begin = 0.0;
+uniform float ring_end = 30.0;
+uniform float blade_height = 0.62;
+const float SIZE = 1024.0;
+varying vec3 tint;
+varying float occ;
+
+float h_at(vec2 p) {
+	vec2 f = clamp(p + SIZE * 0.5 - 0.5, vec2(0.0), vec2(1022.0));
+	ivec2 i = ivec2(floor(f));
+	f -= vec2(i);
+	float a = mix(texelFetch(height_map, i, 0).r, texelFetch(height_map, i + ivec2(1, 0), 0).r, f.x);
+	float b = mix(texelFetch(height_map, i + ivec2(0, 1), 0).r, texelFetch(height_map, i + ivec2(1, 1), 0).r, f.x);
+	return mix(a, b, f.y);
+}
+
+float hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+void vertex() {
+	vec3 o = MODEL_MATRIX[3].xyz;
+	float rnd = hash(floor(o.xz * 32.0));
+	float rnd2 = hash(floor(o.zx * 32.0) + 71.0);
+	vec4 m = textureLod(mask_map, (o.xz + SIZE * 0.5) / SIZE, 0.0);
+	float d = distance(o.xz, view_pos.xz);
+	float macro = textureLod(macro_noise, o.xz / 31.0, 0.0).r;
+	float grow = smoothstep(rnd * 0.75, rnd * 0.75 + 0.2, m.r);
+	grow *= smoothstep(ring_begin - 1.0, ring_begin + 3.0, d + rnd * 3.0) * (1.0 - smoothstep(ring_end - 5.0, ring_end, d + rnd * 3.0));
+	if (ring_begin <= 0.0) {
+		grow *= 1.0 - smoothstep(ring_end - 5.0, ring_end, d + rnd * 3.0);
+	}
+	// Patches of short and tall grass.
+	float tall = blade_height * mix(0.45, 1.35, smoothstep(0.35, 0.68, macro)) * mix(0.7, 1.25, rnd2);
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 1.0)).xyz;
+	float t = UV.y;
+	float y = VERTEX.y * tall * grow;
+	float gust = textureLod(macro_noise, w.xz / 60.0 + TIME * vec2(0.035, 0.012), 0.0).r;
+	float bend = t * t * tall * (0.12 + 0.75 * max(gust - 0.38, 0.0)) + t * t * 0.02 * sin(TIME * 5.0 + w.x * 4.0 + UV.x * 20.0);
+	vec3 lean = vec3(bend, -bend * 0.35, bend * 0.4) * grow;
+	w = mix(o, w, 0.35 + 0.65 * grow);
+	w.y = h_at(w.xz) - 0.02 + y;
+	w += lean;
+	// Step aside around the walker.
+	vec2 away = w.xz - view_pos.xz;
+	float near = 1.0 - smoothstep(0.15, 0.7, length(away));
+	w.y -= near * y * 0.6;
+	w.xz += normalize(away + 0.001) * near * 0.25 * t;
+	if (grow < 0.02) {
+		w = o + vec3(0.0, -50.0, 0.0);
+	}
+	vec3 dry = mix(vec3(0.55, 0.47, 0.31), vec3(0.31, 0.215, 0.135), UV.x);
+	tint = mix(grass_tint(o.xz) * mix(0.8, 1.45, UV.x), dry, 0.30 + 0.35 * rnd2);
+	tint *= mix(0.5, 1.25, t);
+	occ = mix(0.45, 1.0, t) * (1.0 - 0.5 * m.b);
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
+}
+
+void fragment() {
+	ALBEDO = tint;
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
+	BACKLIGHT = tint * 0.55;
+	ROUGHNESS = 0.75;
+	SPECULAR = 0.2;
+	AO = occ;
+	AO_LIGHT_AFFECT = 0.3;
+}
