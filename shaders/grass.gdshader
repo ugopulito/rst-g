@@ -43,6 +43,8 @@ void vertex() {
 	}
 	// Patches of short and tall grass.
 	float tall = blade_height * mix(0.45, 1.35, smoothstep(0.35, 0.68, macro)) * mix(0.7, 1.25, rnd2);
+	float reed = 1.0 - smoothstep(pond.w - 4.0, pond.w + 4.0, distance(o.xz, pond.xz));
+	tall *= 1.0 + 0.9 * reed;
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 1.0)).xyz;
 	float t = UV.y;
 	float y = VERTEX.y * tall * grow;
@@ -61,7 +63,7 @@ void vertex() {
 		w = o + vec3(0.0, -50.0, 0.0);
 	}
 	vec3 dry = mix(vec3(0.55, 0.47, 0.31), vec3(0.31, 0.215, 0.135), UV.x);
-	tint = mix(grass_tint(o.xz) * mix(0.8, 1.45, UV.x), dry, 0.30 + 0.35 * rnd2);
+	tint = mix(grass_tint(o.xz) * mix(0.8, 1.45, UV.x), dry, (0.30 + 0.35 * rnd2) * (1.0 - 0.75 * reed));
 	tint *= mix(0.5, 1.25, t);
 	occ = mix(0.45, 1.0, t) * (1.0 - 0.5 * m.b);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;

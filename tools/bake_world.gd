@@ -10,10 +10,16 @@ const ORIGIN := WorldData.ORIGIN
 
 ## Rocky hills: x, z, height, radius.
 const KOPJES := [Vector4(-170, -150, 19, 52), Vector4(230, -70, 13, 38), Vector4(70, 270, 15, 44)]
+## Waterhole centre and radius of its clearing.
+const POND := Vector2(-74, -22)
+const POND_CLEAR := 23.0
+## Campsite, kept free of vegetation.
+const CAMP := Vector2(-5.5, 19.0)
 const TRAILS := [
 	[Vector2(0, 30), Vector2(-15, -40), Vector2(-70, -95), Vector2(-130, -120)],
 	[Vector2(-15, -40), Vector2(60, -75), Vector2(140, -60), Vector2(200, -60)],
 	[Vector2(0, 30), Vector2(20, 110), Vector2(50, 190), Vector2(65, 230)],
+	[Vector2(-15, -40), Vector2(-38, -34), Vector2(-60, -26)],
 ]
 ## Acacia variants: seed, height, crown radius, pads, trunk ratio.
 const ACACIAS := [
@@ -43,6 +49,7 @@ var rows_h: Array[PackedFloat32Array] = []
 var rows_m: Array[PackedByteArray] = []
 var data := WorldData.new()
 var shade := PackedFloat32Array()
+var pond_level := 0.0
 
 
 func _noise(s: int, freq: float, oct: int) -> FastNoiseLite:
@@ -76,7 +83,18 @@ func kopje(x: float, z: float) -> float:
 	return h
 
 
+## Waterhole basin: the plain is levelled around it, then dug.
 func height(x: float, z: float) -> float:
+	var h := raw_height(x, z)
+	var d := POND.distance_to(Vector2(x, z))
+	if d < 62.0:
+		d += n_mid.get_noise_2d(x * 2.2, z * 2.2) * 9.0
+		h = lerpf(pond_level + 0.45 + n_small.get_noise_2d(x, z) * 0.12, h, smoothstep(20.0, 52.0, d))
+		h -= 1.9 * (1.0 - smoothstep(3.0, 21.0, d))
+	return h
+
+
+func raw_height(x: float, z: float) -> float:
 	var h := n_hill.get_noise_2d(x, z) * 9.0 + n_mid.get_noise_2d(x, z) * 1.7 + n_small.get_noise_2d(x, z) * 0.16
 	h += kopje(x, z)
 	var r := river_dist(x, z)
@@ -102,6 +120,12 @@ func _row(j: int) -> void:
 		var bare := smoothstep(0.17, 0.46, n_patch.get_noise_2d(x, z) + 0.25 * n_small.get_noise_2d(x, z))
 		var rocky := smoothstep(3.0, 9.0, kopje(x, z))
 		var grass := (1.0 - bare * 0.93) * (1.0 - trail) * (1.0 - sand * 0.96) * (1.0 - rocky * 0.6)
+		# Bare trampled mud on the shore, lush grass a little further out.
+		var above := hr[i] - pond_level
+		var pd := POND.distance_to(Vector2(x, z))
+		var shore := (1.0 - smoothstep(0.12, 0.42, above + n_small.get_noise_2d(x, z) * 0.15)) * (1.0 - smoothstep(24.0, 32.0, pd))
+		sand = maxf(sand, shore)
+		grass = lerpf(grass, 1.0, (1.0 - smoothstep(26.0, 36.0, pd)) * 0.7) * (1.0 - shore) * smoothstep(1.6, 3.2, CAMP.distance_to(Vector2(x, z)))
 		mr[i * 4] = int(255.0 * clampf(grass * (0.75 + 0.5 * n_mid.get_noise_2d(z, x)), 0, 1))
 		mr[i * 4 + 1] = int(255.0 * clampf(maxf(bare, rocky * 0.7), 0, 1))
 		mr[i * 4 + 3] = int(255.0 * maxf(trail * 0.85, sand))
@@ -112,6 +136,8 @@ func _row(j: int) -> void:
 func _initialize() -> void:
 	var t0 := Time.get_ticks_msec()
 	rng.seed = SEED
+	pond_level = raw_height(POND.x, POND.y)
+	data.pond = Vector4(POND.x, pond_level, POND.y, POND_CLEAR)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	_bake_maps()
 	print("maps ", Time.get_ticks_msec() - t0, " ms")
@@ -143,6 +169,8 @@ func _mask(x: float, z: float) -> Color:
 
 
 func _put(kind: String, x: float, z: float, scale: float, variant: int, sink := 0.0, tilt := 0.0) -> void:
+	if POND.distance_to(Vector2(x, z)) < POND_CLEAR and kind != "stone" or CAMP.distance_to(Vector2(x, z)) < 4.0:
+		return
 	var y := data.height_at(x, z) if maxf(absf(x), absf(z)) < 510.0 else height(x, z)
 	# Fetch, append, store back: packed arrays are values in dictionaries.
 	var a: PackedFloat32Array = data.items.get(kind, PackedFloat32Array())
@@ -164,6 +192,8 @@ func _scatter() -> void:
 	var grid := {}
 	var try_tree := func(x: float, z: float, variant: int, scale: float) -> bool:
 		var r: float = ACACIAS[variant][2] * scale
+		if POND.distance_to(Vector2(x, z)) < POND_CLEAR + 3.0 or CAMP.distance_to(Vector2(x, z)) < 6.0:
+			return false
 		var cell := Vector2i(floori(x / 16.0), floori(z / 16.0))
 		for dz in [-1, 0, 1]:
 			for dx in [-1, 0, 1]:

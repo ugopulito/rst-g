@@ -16,8 +16,51 @@
     "bark_willow_02": "2k"
   },
   "maps": {
-    "jacaranda_tree": {"leaves_diff": "2k", "leaves_alpha": "2k"},
-    "searsia_lucida": {"Diffuse": "1k", "Alpha": "1k"},
-    "wild_rooibos_bush": {"Alpha": "1k"}
+    "jacaranda_tree": {
+      "leaves_diff": "2k",
+      "leaves_alpha": "2k"
+    },
+    "searsia_lucida": {
+      "Diffuse": "1k",
+      "Alpha": "1k"
+    },
+    "wild_rooibos_bush": {
+      "Alpha": "1k"
+    }
+  },
+  "sounds": {
+    "birds": {
+      "url": "https://opengameart.org/sites/default/files/park_ambience_birds.wav",
+      "bytes": 8060928,
+      "author": "Thimras",
+      "page": "https://opengameart.org/content/park-ambiences"
+    },
+    "wind": {
+      "url": "https://opengameart.org/sites/default/files/park_ambience_wind.wav",
+      "bytes": 7794688,
+      "author": "Thimras",
+      "page": "https://opengameart.org/content/park-ambiences"
+    },
+    "fire": {
+      "url": "https://opengameart.org/sites/default/files/fire.wav",
+      "bytes": 7761920,
+      "author": "PagDev",
+      "page": "https://opengameart.org/content/fireplace-sound-loop"
+    },
+    "crickets": {
+      "url": "https://opengameart.org/sites/default/files/crickets_1.mp3",
+      "author": "Wolfgang_",
+      "page": "https://opengameart.org/content/crickets-ambient-noise-loopable"
+    },
+    "steps": {
+      "url": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+      "members": [
+        "leaves01.ogg",
+        "leaves02.ogg",
+        "gravel.ogg",
+        "mud02.ogg"
+      ],
+      "page": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud"
+    }
   }
 }

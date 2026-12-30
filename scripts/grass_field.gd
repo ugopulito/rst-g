@@ -14,13 +14,14 @@ const RINGS := [
 @export var material: ShaderMaterial
 
 
-func build(height_tex: Texture2D, mask_tex: Texture2D) -> void:
+func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
 	for ring: Array in RINGS:
 		var mat: ShaderMaterial = material.duplicate()
 		mat.set_shader_parameter("height_map", height_tex)
 		mat.set_shader_parameter("mask_map", mask_tex)
+		mat.set_shader_parameter("pond", data.pond)
 		mat.set_shader_parameter("ring_begin", ring[2])
 		mat.set_shader_parameter("ring_end", ring[3])
 		var mm := MultiMesh.new()
@@ -42,6 +43,7 @@ func build(height_tex: Texture2D, mask_tex: Texture2D) -> void:
 				node.material_override = mat
 				node.position = Vector3(i * TILE, 0, j * TILE)
 				node.custom_aabb = AABB(Vector3(-1, -60, -1), Vector3(TILE + 2, 120, TILE + 2))
+				node.layers = Waterhole.NO_REFLECTION
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(node)
 

@@ -22,13 +22,13 @@ tar -C ~/repos/rst-g --exclude=.godot/shader_cache --exclude=.godot/editor -cf -
 | Marcher / courir | ZQSD (touches physiques) / Maj |
 | Sauter | Espace |
 | Vol libre (monter / descendre) | F (Espace / Ctrl) |
-| Changer l'heure | T : fin d'après-midi, coucher, aube, midi |
+| Avancer l'heure | T : aube, midi, fin d'après-midi, coucher, nuit |
 | Aide / libérer la souris | H / Échap |
 
 ## Structure
 
 - `scenes/main.tscn` : scène principale (environnement, soleil, terrain, décor, herbe, joueur, HUD).
-- `scripts/` : `terrain.gd` (relief et collision), `scatter.gd` (arbres, buissons, rochers), `grass_field.gd` (herbe autour de la caméra), `daylight.gd` (heures), `player.gd`, `world_data.gd` (format des données générées).
+- `scripts/` : `terrain.gd` (relief et collision), `scatter.gd` (arbres, buissons, rochers), `grass_field.gd` (herbe autour de la caméra), `daylight.gd` (cycle jour/nuit, 24 min réelles par jour, réglable sur le nœud `Sun`), `waterhole.gd` (mare et reflets), `campfire.gd` (feu, allumé la nuit), `soundscape.gd` (ambiance et pas), `player.gd`, `world_data.gd` (format des données générées).
 - `shaders/` : terrain, herbe, feuillage, objets, ciel ; `lod.gdshaderinc` gère les niveaux de détail.
 - `assets/generated/` : monde et végétation produits par `tools/bake_world.gd`. Ne pas éditer à la main.
 
@@ -36,6 +36,7 @@ tar -C ~/repos/rst-g --exclude=.godot/shader_cache --exclude=.godot/editor -cf -
 
 ```bash
 python3 tools/fetch_assets.py                               # télécharge les assets de assets/manifest.json
+python3 tools/fetch_sounds.py                               # télécharge et prépare les sons (boucles)
 godot --headless --path . --import                          # importe les assets
 godot --headless --path . -s tools/bake_world.gd            # régénère le monde (10 s)
 godot --path . -s tools/capture.gd -- <dossier> nom:x,z,hauteur,lacet,tangage[,heure]
@@ -49,4 +50,4 @@ godot --path . -s tools/capture.gd -- <dossier> nom:x,z,hauteur,lacet,tangage[,h
 
 ## Crédits
 
-Modèles et textures : [Poly Haven](https://polyhaven.com), licence CC0. Liste dans `assets/manifest.json`. Acacias, buissons, herbe et termitières : générés par le projet.
+Modèles et textures : [Poly Haven](https://polyhaven.com), licence CC0. Sons : [OpenGameArt](https://opengameart.org), licence CC0 (Thimras, PagDev, Wolfgang_). Liste dans `assets/manifest.json`. Acacias, buissons, herbe et termitières : générés par le projet.

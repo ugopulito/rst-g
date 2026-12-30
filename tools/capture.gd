@@ -25,8 +25,8 @@ func _run() -> void:
 		pl.rotation_degrees.y = p[3]
 		pl.camera.rotation_degrees.x = p[4]
 		if p.size() > 5:
-			main.daylight._now = Daylight.HOURS[int(p[5])].duplicate()
-			main.daylight._apply()
+			main.daylight.hour = p[5]
+			main.daylight.apply()
 		for _f in frames:
 			await process_frame
 		var t := Time.get_ticks_usec()

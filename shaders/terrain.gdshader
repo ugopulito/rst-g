@@ -66,6 +66,9 @@ void fragment() {
 		float wood = texture(macro_noise, xz / 610.0).r + 0.5 * texture(macro_noise, xz / 97.0).r;
 		col = mix(col, vec3(0.085, 0.095, 0.035), smoothstep(0.55, 0.78, wood) * 0.9);
 	}
+	// Mud darkens and shines close to the water line.
+	float wet = (1.0 - smoothstep(0.04, 0.34, wpos.y - pond.y + (macro - 0.5) * 0.2)) * (1.0 - smoothstep(pond.w, pond.w + 9.0, distance(xz, pond.xz)));
+	col *= mix(vec3(1.0), vec3(0.42, 0.40, 0.38), wet);
 	ALBEDO = col * (0.82 + 0.36 * macro);
 	NORMAL_MAP = n;
 	NORMAL_MAP_DEPTH = mix(0.35, 1.1, near);
@@ -73,8 +76,8 @@ void fragment() {
 	NORMAL = vn;
 	TANGENT = normalize((VIEW_MATRIX * vec4(1.0, -wnor.x / max(wnor.y, 0.1), 0.0, 0.0)).xyz);
 	BINORMAL = normalize(cross(TANGENT, vn));
-	ROUGHNESS = 0.95;
-	SPECULAR = 0.15;
+	ROUGHNESS = mix(0.95, 0.38, wet);
+	SPECULAR = mix(0.15, 0.45, wet);
 	AO = (1.0 - 0.62 * m.b) * mix(1.0, arm.r, 0.7 * w_soil * near) * mix(1.0, 0.72, near * m.r * (1.0 - w_soil));
 	AO_LIGHT_AFFECT = 0.25;
 }

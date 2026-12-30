@@ -48,7 +48,7 @@ func build(data: WorldData) -> void:
 
 # --- Materials ----------------------------------------------------------------
 
-func _shader_mat(shader: Shader, params: Dictionary) -> ShaderMaterial:
+static func _shader_mat(shader: Shader, params: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	for k: String in params:
@@ -152,21 +152,22 @@ func _add_ranged(node: GeometryInstance3D, dist: Array, margin: float, cast: Geo
 
 ## Simplified scan in two levels of detail, with convex collision.
 func _rock(id: String, pts: PackedFloat32Array, near: float, dust: float) -> void:
-	var tex := _model_textures(id)
-	var mat := _shader_mat(PROP, {"saturation": 0.75, "dust_height": dust})
-	for k: String in tex:
-		mat.set_shader_parameter(k, tex[k])
+	var mat := prop_material(id, {"saturation": 0.75, "dust_height": dust})
 	var low: Mesh = load(GEN + id + "_lod1.res")
 	_place(load(GEN + id + "_lod0.res"), [mat], pts, [0.0, near], 0.0, true)
 	_place(low, [mat], pts, [near, 700.0], CHUNK, true)
 	_mesh_bodies(low.create_convex_shape(true, false), Transform3D.IDENTITY, pts)
 
 
-func _model_textures(id: String) -> Dictionary:
+## Solid material of a scanned model, for the meshes simplified by the bake tool.
+static func prop_material(id: String, params: Dictionary) -> ShaderMaterial:
 	var scene: Node = (load(MODELS + "%s/%s.gltf" % [id, id]) as PackedScene).instantiate()
 	var mi: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
 	var src: BaseMaterial3D = mi.mesh.surface_get_material(0)
-	var out := {"albedo_tex": src.albedo_texture, "normal_tex": src.normal_texture, "arm_tex": src.roughness_texture}
+	var out := _shader_mat(PROP, params)
+	out.set_shader_parameter("albedo_tex", src.albedo_texture)
+	out.set_shader_parameter("normal_tex", src.normal_texture)
+	out.set_shader_parameter("arm_tex", src.roughness_texture)
 	scene.free()
 	return out
 

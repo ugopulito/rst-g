@@ -6,6 +6,11 @@
 [ext_resource type="Script" path="res://scripts/grass_field.gd" id="grass"]
 [ext_resource type="Script" path="res://scripts/daylight.gd" id="daylight"]
 [ext_resource type="Script" path="res://scripts/player.gd" id="player"]
+[ext_resource type="Script" path="res://scripts/waterhole.gd" id="waterhole"]
+[ext_resource type="Script" path="res://scripts/campfire.gd" id="campfire"]
+[ext_resource type="Script" path="res://scripts/soundscape.gd" id="soundscape"]
+[ext_resource type="Shader" path="res://shaders/water.gdshader" id="s_water"]
+[ext_resource type="Shader" path="res://shaders/flame.gdshader" id="s_flame"]
 [ext_resource type="Shader" path="res://shaders/terrain.gdshader" id="s_terrain"]
 [ext_resource type="Shader" path="res://shaders/grass.gdshader" id="s_grass"]
 [ext_resource type="Shader" path="res://shaders/sky.gdshader" id="s_sky"]
@@ -72,6 +77,14 @@ shader_parameter/sand_nor = ExtResource("a_n")
 shader = ExtResource("s_grass")
 shader_parameter/macro_noise = SubResource("macro")
 
+[sub_resource type="ShaderMaterial" id="m_water"]
+shader = ExtResource("s_water")
+shader_parameter/macro_noise = SubResource("macro")
+
+[sub_resource type="ShaderMaterial" id="m_flame"]
+shader = ExtResource("s_flame")
+shader_parameter/noise_tex = SubResource("macro")
+
 [sub_resource type="CapsuleShape3D" id="capsule"]
 radius = 0.32
 height = 1.8
@@ -107,6 +120,18 @@ script = ExtResource("scatter")
 [node name="Grass" type="Node3D" parent="."]
 script = ExtResource("grass")
 material = SubResource("m_grass")
+
+[node name="Waterhole" type="MeshInstance3D" parent="."]
+script = ExtResource("waterhole")
+material = SubResource("m_water")
+
+[node name="Campfire" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0, 19)
+script = ExtResource("campfire")
+flame_material = SubResource("m_flame")
+
+[node name="Soundscape" type="Node" parent="."]
+script = ExtResource("soundscape")
 
 [node name="Player" type="CharacterBody3D" parent="."]
 transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, 0, 0, 14)

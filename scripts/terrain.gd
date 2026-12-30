@@ -12,6 +12,7 @@ const NEAR_RANGE := 110.0
 func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D) -> void:
 	material.set_shader_parameter("height_map", height_tex)
 	material.set_shader_parameter("mask_map", mask_tex)
+	material.set_shader_parameter("pond", data.pond)
 	var fine := _chunk_mesh(1)
 	var coarse := _chunk_mesh(4)
 	for j in WorldData.SIZE / CHUNK:

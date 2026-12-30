@@ -2,6 +2,8 @@ class_name Player
 extends CharacterBody3D
 ## First-person explorer. Keys are read as physical keycodes (ZQSD on AZERTY).
 
+signal stepped(running: bool)
+
 const WALK := 3.2
 const RUN := 7.5
 const FLY := 22.0
@@ -10,6 +12,8 @@ const LIMIT := 488.0
 const EYE := 1.68
 
 var flying := false
+## Water depth at the feet, set by main.gd.
+var water_depth := 0.0
 var _step := 0.0
 
 @onready var camera: Camera3D = $Camera
@@ -38,7 +42,7 @@ func _physics_process(delta: float) -> void:
 		var rise := float(jump) - float(Input.is_physical_key_pressed(KEY_CTRL))
 		velocity = velocity.lerp((camera.global_basis * move + Vector3.UP * rise) * FLY * (2.5 if running else 1.0), minf(delta * 6.0, 1.0))
 	else:
-		var goal := basis * move * (RUN if running else WALK)
+		var goal := basis * move * (RUN if running else WALK) * lerpf(1.0, 0.4, smoothstep(0.1, 1.2, water_depth))
 		var grip := minf(delta * (10.0 if is_on_floor() else 2.0), 1.0)
 		velocity.x = lerpf(velocity.x, goal.x, grip)
 		velocity.z = lerpf(velocity.z, goal.z, grip)
@@ -51,6 +55,10 @@ func _physics_process(delta: float) -> void:
 	position.z = clampf(position.z, -LIMIT, LIMIT)
 	# Light head bob, driven by the distance walked.
 	var speed := Vector2(velocity.x, velocity.z).length() if is_on_floor() and not flying else 0.0
+	# One footfall every 0.87 m walked, longer strides when running.
+	var stride := 0.87 if speed < 4.5 else 1.35
+	if floorf(_step / stride) != floorf((_step + speed * delta) / stride):
+		stepped.emit(speed > 4.5)
 	_step += speed * delta
 	var bob := sin(_step * 3.6) * 0.028 * minf(speed / WALK, 1.4)
 	camera.position.y = lerpf(camera.position.y, EYE + bob, minf(delta * 12.0, 1.0))
