@@ -22,7 +22,8 @@ var _stand := 0.0
 var _corner := 0.0
 var _side := 1.0
 var _leg_out := [0.0, 0.0]
-var _foot_down := 0.0
+## 1 when stopped with the left foot on the ground.
+var foot_down := 0.0
 var _look := 0.0
 var _hang := 0.0
 var _roll := 0.0
@@ -58,7 +59,7 @@ func pose(b: Motorcycle, grips: Array[Node3D], pegs: Array[Node3D], delta: float
 	_corner = lerpf(_corner, turning, ease.call(7.0))
 	if turning > 0.1:
 		_side = signf(b.lean)
-	_foot_down = lerpf(_foot_down, 1.0 - smoothstep(0.4, 1.6, pace), ease.call(6.0))
+	foot_down = lerpf(foot_down, 1.0 - smoothstep(0.4, 1.6, pace), ease.call(6.0))
 	_look = lerpf(_look, clampf(b.steer * 0.55, -0.6, 0.6), ease.call(6.0))
 	_hang = lerpf(_hang, 0.0 if b.grounded else 1.0, ease.call(6.0))
 	_roll = lerpf(_roll, b.lean, ease.call(10.0))
@@ -76,7 +77,7 @@ func pose(b: Motorcycle, grips: Array[Node3D], pegs: Array[Node3D], delta: float
 	_hips = _hips.lerp(goal, ease.call(10.0))
 
 	# In a turn the bike leans more than the rider, whose hips slide outwards.
-	var out := -_roll * (0.10 * _stand + 0.10 * _corner)
+	var out := -_roll * (0.10 * _stand + 0.10 * _corner) + 0.09 * foot_down
 	var hip := Vector3(out, _hips.x + _bounce * (0.35 + 0.65 * _stand), _hips.y)
 	var upright := _roll * (0.40 * _corner + 0.45 * _stand + 0.15)
 	var lean := deg_to_rad(_hips.z) - _bounce * 1.2
@@ -111,7 +112,7 @@ func pose(b: Motorcycle, grips: Array[Node3D], pegs: Array[Node3D], delta: float
 		# Positive lean falls to the left: that is the inside leg.
 		going = _corner if signf(_side) == s else 0.0
 		_leg_out[k] = lerpf(_leg_out[k], going, ease.call(9.0))
-		_leg("LR"[k], s, hip, pelvis, pegs[k], _leg_out[k], _foot_down if k == 0 else 0.0, b)
+		_leg("LR"[k], s, hip, pelvis, pegs[k], _leg_out[k], foot_down if k == 0 else 0.0, b)
 
 
 func _put(id: String, t: Transform3D) -> void:
@@ -178,7 +179,10 @@ func _leg(k: String, s: float, hip: Vector3, pelvis: Basis, peg: Node3D, out: fl
 	var on := _local(peg.global_position) + Vector3(0, 0.115, -0.075)
 	# Corner: leg stretched forward by the front wheel, boot skimming the ground.
 	var free := Vector3(s * 0.47, 0.38 + 0.12 * absf(b.lean), 0.50)
-	var ground := Vector3(s * 0.36, 0.135 - 0.36 * tan(b.model.rotation.z) * s, 0.02)
+	# Foot down: the sole on the real ground beside the bike.
+	var spot := global_transform * Vector3(s * 0.32, 0.0, 0.05)
+	spot.y = b._height(spot.x, spot.z) + 0.095
+	var ground := _local(spot)
 	var goal := on.lerp(free, out).lerp(ground, down)
 	goal.y += 0.10 * sin(out * PI) + 0.10 * sin(down * PI)
 	var knee := Vector3(s * (0.22 + 0.5 * out), 0.1, 1.0)

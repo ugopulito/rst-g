@@ -47,6 +47,13 @@ const FLIP_RATE := 7.0
 ## Steering head axis, tilted back like the fork.
 const HEAD_AXIS := Vector3(0, 0.891, 0.454)
 const SWING_ARM := 0.67
+## Half width of the tyres on the ground, in metres.
+const TYRE := 0.055
+## How far the bike settles, in metres: sunk into the earth, then tyres squashed.
+const SINK := 0.010
+const SQUASH := 0.022
+## Lean on the foot put down at a stop, in radians.
+const PROP := 0.17
 
 ## Distances of the axles from the origin along the bike, in metres.
 @export var front_axle := 0.78
@@ -68,6 +75,9 @@ var impact := 0.0
 var slip := 0.0
 var chase := true
 var softness := 0.0
+## Sideways speed of the slide, in m/s.
+var sliding: float:
+	get: return _drift
 var _data: WorldData
 var _pitch := 0.0
 var _pitch_rate := 0.0
@@ -116,6 +126,7 @@ var night := 0.0
 var _idle_look := 0.0
 var _last_yaw := 0.0
 var _fork_angle := 0.0
+var _tyres: Array[ShaderMaterial] = []
 
 @onready var model: Node3D = $Model
 @onready var engine: RideSound = $Engine
@@ -172,6 +183,7 @@ func _ready() -> void:
 	Gear.dress($Model, 1.1)
 	Gear.dress(figure, 1.5)
 	figure.visible = false
+	_tyres = [_tyre(wheel_front), _tyre(wheel_rear)]
 	landed.connect(_on_landed)
 	fell.connect(_on_fell)
 
@@ -488,7 +500,7 @@ func update_view(delta: float) -> void:
 		_print_wheels(Vector2(p.x + f.x * front_axle, p.z + f.z * front_axle), Vector2(p.x - f.x * rear_axle, p.z - f.z * rear_axle))
 	else:
 		_contacts = [Vector2.INF, Vector2.INF]
-	model.rotation = Vector3(_pitch + (_sag.x - _sag.y) / (front_axle + rear_axle) * 0.7, _whip * 0.75, lean + _whip * 0.85 + (0.0 if rider else 0.2))
+	model.rotation = Vector3(_pitch + (_sag.x - _sag.y) / (front_axle + rear_axle) * 0.7, _whip * 0.75, lean + _whip * 0.85 + (PROP * figure.foot_down if rider else 0.2))
 	# Turn around the rear axle, which keeps its height.
 	var axle := Vector3(0, wheel_radius, rear_axle)
 	model.rotation.x += wheelie
@@ -497,9 +509,12 @@ func update_view(delta: float) -> void:
 		# In the air it turns around its middle; on its side it rests on bar and peg.
 		var middle := Vector3(0, 0.55, 0) * float(not grounded)
 		model.position += middle - model.basis * middle
+	if grounded and not crashed:
+		model.position.y -= SINK + SQUASH
 	if crashed:
 		model.position.y += 0.17 * absf(sin(lean))
 	_animate(delta)
+	_squash()
 	figure.visible = rider != null and (chase or crashed)
 	if rider and not crashed:
 		figure.pose(self, _grips, _pegs, delta)
@@ -556,6 +571,32 @@ func _move_camera(delta: float, pace: float) -> void:
 	cam.fov = lerpf(cam.fov, 66.0 + 24.0 * pace, minf(delta * 4.0, 1.0))
 
 
+## Private copy of the rubber of a wheel, to flatten it on its own.
+func _tyre(wheel: Node3D) -> ShaderMaterial:
+	var mat: ShaderMaterial
+	for mi: MeshInstance3D in wheel.find_children("*", "MeshInstance3D", true, false) + ([wheel] if wheel is MeshInstance3D else []):
+		for s in mi.mesh.get_surface_count():
+			if mi.mesh.surface_get_material(s).resource_name == "rubber":
+				if mat == null:
+					mat = mi.get_surface_override_material(s).duplicate()
+				mi.set_surface_override_material(s, mat)
+	return mat
+
+
+## Gives each tyre the ground it rests on.
+func _squash() -> void:
+	const E := 0.15
+	for k in 2:
+		var p := (wheel_front if k == 0 else wheel_rear).global_position
+		if not grounded or crashed:
+			_tyres[k].set_shader_parameter("floor_plane", Vector4.ZERO)
+			continue
+		var n := Vector3(_height(p.x - E, p.z) - _height(p.x + E, p.z), 2.0 * E, _height(p.x, p.z - E) - _height(p.x, p.z + E))
+		# The walls of a rut are not the slope of the ground.
+		n = Vector3(clampf(n.x, -E, E), n.y, clampf(n.z, -E, E)).normalized()
+		_tyres[k].set_shader_parameter("floor_plane", Vector4(n.x, n.y, n.z, n.dot(Vector3(p.x, _height(p.x, p.z) - SINK, p.z))))
+
+
 ## Presses both tyres into the ground.
 func _print_wheels(front: Vector2, rear: Vector2) -> void:
 	var bite := slip
@@ -566,7 +607,7 @@ func _print_wheels(front: Vector2, rear: Vector2) -> void:
 		elif k == 0 and wheelie > 0.04:
 			_contacts[k] = now[k]
 		elif _contacts[k].distance_squared_to(now[k]) > 0.0016:
-			tracks.roll(_contacts[k], now[k], 0.11, bite if k == 1 else bite * 0.4)
+			tracks.roll(_contacts[k], now[k], TYRE, bite if k == 1 else bite * 0.4)
 			_contacts[k] = now[k]
 
 

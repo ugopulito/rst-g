@@ -97,10 +97,11 @@ func update(bike: Motorcycle, throttle: float, delta: float) -> void:
 	_mix(_coast, level * 0.28 * cos(_load * PI * 0.5))
 	var pace := clampf(v / Motorcycle.TOP_PATH, 0.0, 1.0)
 	var touching := float(bike.grounded)
-	var drag := clampf(bike.velocity.length() / 8.0, 0.0, 1.0) if bike.crashed else bike.slip * clampf(v / 8.0 + 0.4, 0.0, 1.0)
-	_fade(_slide, 1.5 * drag * touching, delta)
+	var drag := clampf(bike.velocity.length() / 8.0, 0.0, 1.0) if bike.crashed else smoothstep(2.0, 8.0, absf(bike.sliding))
+	# Only a real sideways slide is heard, not the wheel spinning under power.
+	_fade(_slide, (1.2 if bike.crashed else 0.55) * drag * touching, delta)
 	_slide.pitch_scale = lerpf(1.1, 0.75, bike.softness)
-	_fade(_roll, 1.3 * sqrt(pace) * touching, delta)
+	_fade(_roll, 0.3 * sqrt(pace) * touching, delta)
 	_roll.pitch_scale = 0.85 + 0.5 * pace
 	_wind.volume_db = linear_to_db(maxf(0.8 * pace * pace, 0.0001))
 	var wet := bike.water_depth > 0.12

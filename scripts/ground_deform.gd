@@ -4,14 +4,17 @@ extends MeshInstance3D
 ## pages that leave it are kept in memory, so tracks last for the whole session.
 ## This node is also the dense patch of ground that shows them in relief.
 
-const CELL := 0.08
-const TEXELS := 1024
+## Same values in shaders/deform.gdshaderinc.
+const CELL := 0.05
+const TEXELS := 1536
 const PAGE := 128
 const PAGES := TEXELS / PAGE
 const WINDOW := TEXELS * CELL
 ## Height stored in R: 0.5 is untouched ground, the full range is twice this.
 const DEPTH := 0.25
 const PATCH := 13.0
+## Seconds between two uploads of the map.
+const UPLOAD_STEP := 0.03
 
 var _image := Image.create(TEXELS, TEXELS, false, Image.FORMAT_RG8)
 var _texture: ImageTexture
@@ -20,6 +23,7 @@ var _loaded := {}
 var _touched := {}
 var _saved := {}
 var _changed := false
+var _sent := 0
 var _data: WorldData
 var _users: Array[ShaderMaterial] = []
 
@@ -53,8 +57,9 @@ func follow(p: Vector3) -> void:
 		RenderingServer.instance_teleport(get_instance())
 	for m in _users:
 		m.set_shader_parameter("patch_centre", Vector2(position.x, position.z))
-	if _changed:
+	if _changed and Time.get_ticks_msec() - _sent >= UPLOAD_STEP * 1000.0:
 		_changed = false
+		_sent = Time.get_ticks_msec()
 		_texture.update(_image)
 
 
@@ -99,7 +104,7 @@ func roll(a: Vector2, b: Vector2, width: float, bite: float) -> void:
 	if a.distance_squared_to(b) > 9.0 or not _inside(b.x, b.y) or not _inside(a.x, a.y):
 		return
 	var soft := softness(b.x, b.y)
-	var depth := lerpf(0.018, 0.13, soft) * (1.0 + 0.7 * bite)
+	var depth := lerpf(0.014, 0.09, soft) * (1.0 + 0.7 * bite)
 	var reach := width * 2.6
 	var lo := Vector2i(((a.min(b) - Vector2.ONE * reach) / CELL).floor())
 	var hi := Vector2i(((a.max(b) + Vector2.ONE * reach) / CELL).ceil())
@@ -132,7 +137,7 @@ func _patch_mesh() -> ArrayMesh:
 	var half := PackedFloat32Array([0.0])
 	var step := CELL
 	while half[-1] < PATCH:
-		if half[-1] > 5.5:
+		if half[-1] > 4.5:
 			step *= 1.13
 		half.append(minf(half[-1] + step, PATCH))
 	var axis := PackedFloat32Array([-PATCH])

@@ -46,6 +46,8 @@ func apply() -> void:
 	RenderingServer.directional_shadow_atlas_set_size(q.shadow, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(q.soft)
 	sun.directional_shadow_max_distance = q.reach
+	# Without the depth pre-pass Godot skips SSAO but still applies it, as pure black.
+	ProjectSettings.set_setting("rendering/driver/depth_prepass/enable", q.ssao)
 	world.environment.ssao_enabled = q.ssao
 	grass.thin(q.grass)
 	water.mirror_scale = q.mirror

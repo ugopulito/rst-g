@@ -13,6 +13,8 @@ uniform float cloth = 0.0;
 // Height span over which mud climbs, in metres from the ground.
 uniform float mud_top = 1.1;
 uniform float glow = 0.0;
+// Tyres only: plane of the ground under the wheel (normal, offset), zero when off.
+uniform vec4 floor_plane = vec4(0.0);
 global uniform float bike_mud;
 global uniform float bike_wet;
 varying vec3 rest;
@@ -34,6 +36,15 @@ float vnoise(vec3 p) {
 void vertex() {
 	// x across, y along, z up; the glTF exporter flips V.
 	rest = vec3(UV.x, UV2.x, 1.0 - UV.y);
+	if (floor_plane.y > 0.0) {
+		// Flat where it meets the ground, sidewalls bulging just above.
+		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		float h = dot(floor_plane.xyz, w) - floor_plane.w;
+		vec3 axle = normalize(MODEL_MATRIX[0].xyz);
+		w += axle * sign(VERTEX.x) * 0.012 * (1.0 - smoothstep(0.0, 0.07, abs(h))) * smoothstep(0.005, 0.03, abs(VERTEX.x));
+		w -= floor_plane.xyz * min(h, 0.0) * 0.9;
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
+	}
 }
 
 float band(float v, float a, float b) {
