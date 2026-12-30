@@ -22,10 +22,7 @@ const TRAILS := [
 	[Vector2(-15, -40), Vector2(-38, -34), Vector2(-60, -26)],
 ]
 ## Closed dirt circuit, smoothed by a spline.
-const LOOP: Array[Vector2] = [
-	Vector2(2, -12), Vector2(50, -40), Vector2(108, -26), Vector2(152, 22), Vector2(128, 78), Vector2(74, 92),
-	Vector2(22, 128), Vector2(-46, 122), Vector2(-112, 78), Vector2(-142, 14), Vector2(-112, -50), Vector2(-50, -62),
-]
+const LOOP := WorldData.LOOP
 ## Half width of the circuit, then of its shoulders.
 const LOOP_WIDTH := Vector2(2.3, 5.5)
 ## Acacia variants: seed, height, crown radius, pads, trunk ratio.
@@ -96,7 +93,7 @@ func _trace_loop() -> void:
 	for k in n:
 		var steps := int(LOOP[k].distance_to(LOOP[(k + 1) % n]) * 1.6)
 		for t in steps:
-			var p := LOOP[k].cubic_interpolate(LOOP[(k + 1) % n], LOOP[(k + n - 1) % n], LOOP[(k + 2) % n], t / float(steps))
+			var p := WorldData.loop_at(k, t / float(steps))
 			loop_length += p.distance_to(last)
 			last = p
 			for j in range(int(p.y - ORIGIN) - 22, int(p.y - ORIGIN) + 23):

@@ -431,12 +431,25 @@ func _tumble(delta: float) -> void:
 
 ## Rider and bike back on their wheels, a step away from what stopped them.
 func remount() -> void:
+	place(global_position + _clear, rotation.y)
+
+
+## Puts the bike at rest somewhere, upright, with its rider in the saddle.
+func place(p: Vector3, yaw: float) -> void:
+	if crashed:
+		figure.climb_on()
 	crashed = false
-	global_position += _clear
 	_clear = Vector3.ZERO
-	global_position.y = _height(global_position.x, global_position.z)
+	global_position = Vector3(p.x, _height(p.x, p.z), p.z)
+	rotation.y = yaw
 	velocity = Vector3.ZERO
+	speed = 0.0
+	steer = 0.0
 	lean = 0.0
+	_drift = 0.0
+	_whip = 0.0
+	_best_whip = 0.0
+	_contacts = [Vector2.INF, Vector2.INF]
 	_pitch = 0.0
 	_pitch_rate = 0.0
 	wheelie = 0.0
@@ -445,7 +458,6 @@ func remount() -> void:
 	_sag = Vector2.ZERO
 	_sag_speed = Vector2.ZERO
 	grounded = true
-	figure.climb_on()
 	rider.rotation.y = rotation.y
 	_last_yaw = rotation.y
 

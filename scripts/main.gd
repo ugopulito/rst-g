@@ -11,9 +11,9 @@ const WARM_VIEWS: Array[Vector3] = [
 ]
 const WARM_FRAMES := 3
 const HELP_KEYS := "ZQSD marcher ou conduire   Maj courir ou lever la roue avant   A salto   Espace sauter ou freiner   E moto   C vue   F vol libre
-T changer l'heure   G qualité d'image   Échap souris   H masquer l'aide"
+R course chronométrée   T changer l'heure   G qualité d'image   Échap souris   H masquer l'aide"
 const HELP_PAD := "Moto : RT gaz   LT frein   stick gauche tourner   A lever la roue avant   B déraper   X salto   Y monter ou descendre   LB vue
-À pied : stick gauche marcher   RB courir   A sauter   Croix : haut heure, bas qualité, droite vol libre   Start masquer l'aide"
+À pied : stick gauche marcher   RB courir   A sauter   Croix : gauche course chronométrée, haut heure, bas qualité, droite vol libre   Start masquer l'aide"
 
 var _frames := 0
 var _fading := false
@@ -29,6 +29,8 @@ var _scout := Camera3D.new()
 @onready var tracks: GroundDeform = $Tracks
 @onready var moto: Motorcycle = $Motorcycle
 @onready var graphics: Graphics = $Graphics
+@onready var trial: TimeTrial = $TimeTrial
+@onready var lap: Label = $HUD/Lap
 @onready var hint: Label = $HUD/Hint
 @onready var gauge: Label = $HUD/Gauge
 @onready var help: Label = $HUD/Help
@@ -46,6 +48,8 @@ func _ready() -> void:
 	tracks.build(DATA, terrain.material, grass.materials)
 	water.build(DATA, height_tex)
 	fire.build(DATA)
+	trial.build(DATA, moto)
+	trial.told.connect(_say)
 	graphics.restore()
 	_show_keys()
 	player.stepped.connect(_on_step)
@@ -82,12 +86,14 @@ func _warm_up() -> void:
 	var k := _frames / WARM_FRAMES
 	_frames += 1
 	if k >= WARM_VIEWS.size():
+		trial.stop()
 		_scout.queue_free()
 		_scout = null
 		player.camera.make_current()
 		create_tween().tween_property(cover, "modulate:a", 0.0, 0.8)
 		return
 	moto.warm_up()
+	trial.warm_up()
 	var v := WARM_VIEWS[k]
 	_scout.global_position = Vector3(v.x, DATA.height_at(v.x, v.y) + 2.0, v.y)
 	_scout.rotation_degrees = Vector3(0, v.z, 0)
@@ -105,17 +111,46 @@ func _drive(delta: float) -> void:
 		_remount()
 	hint.visible = not player.riding and not player.flying and moto.near(player.global_position)
 	gauge.visible = player.riding
+	_show_lap()
 	gauge.text = "%d km/h" % roundi(absf(moto.speed) * 3.6)
+
+
+## Clock, gap at the last gate, then the best lap.
+func _show_lap() -> void:
+	lap.visible = player.riding and (trial.running or trial.best > 0.0)
+	if not lap.visible:
+		return
+	var lines := PackedStringArray()
+	if trial.running:
+		lines.append(TimeTrial.clock(trial.time))
+	if trial.gap != INF:
+		lines.append(TimeTrial.signed(trial.gap))
+	if trial.best > 0.0:
+		lines.append("Record " + TimeTrial.clock(trial.best))
+	lap.text = "\n".join(lines)
+	lap.modulate = Color.WHITE if trial.gap == INF else Color(0.6, 1.0, 0.6) if trial.gap <= 0.0 else Color(1.0, 0.72, 0.6)
 
 
 ## Fades to black while the rider gets back on.
 func _remount() -> void:
+	_behind_cover(moto.remount)
+
+
+## Back to the start line, mounting first when on foot.
+func _restart() -> void:
+	_behind_cover(func() -> void:
+		if not player.riding:
+			moto.mount(player)
+		trial.restart())
+
+
+func _behind_cover(action: Callable) -> void:
 	if _fading:
 		return
 	_fading = true
 	var t := create_tween()
 	t.tween_property(cover, "modulate:a", 1.0, 0.25)
-	t.tween_callback(moto.remount)
+	t.tween_callback(action)
 	t.tween_interval(0.1)
 	t.tween_property(cover, "modulate:a", 0.0, 0.35)
 	t.tween_callback(func() -> void: _fading = false)
@@ -155,6 +190,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_say("Ralentis pour descendre")
 		elif hint.visible:
 			moto.mount(player)
+	elif event.is_action_pressed("restart") and not _scout:
+		_restart()
 	elif event.is_action_pressed("view") and player.riding:
 		moto.chase = not moto.chase
 	elif event.is_action_pressed("fly") and not player.riding:

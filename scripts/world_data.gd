@@ -8,6 +8,12 @@ const SIZE := 1024
 const ORIGIN := -511.5
 ## Floats stored per scattered item: x, y, z, yaw, scale, tilt x, tilt z, variant.
 const STRIDE := 8
+## Closed circuit, in riding order; the start line is on the first point. Bake the
+## world again after a change.
+const LOOP: Array[Vector2] = [
+	Vector2(2, -12), Vector2(50, -40), Vector2(108, -26), Vector2(152, 22), Vector2(128, 78), Vector2(74, 92),
+	Vector2(22, 128), Vector2(-46, 122), Vector2(-112, 78), Vector2(-142, 14), Vector2(-112, -50), Vector2(-50, -62),
+]
 
 @export var height: Image
 ## R grass density, G bare red soil, B canopy shade, A sandy path or riverbed.
@@ -28,3 +34,9 @@ func height_at(x: float, z: float) -> float:
 	var a := lerpf(height.get_pixel(ix, iz).r, height.get_pixel(ix + 1, iz).r, fx - ix)
 	var b := lerpf(height.get_pixel(ix, iz + 1).r, height.get_pixel(ix + 1, iz + 1).r, fx - ix)
 	return lerpf(a, b, fz - iz)
+
+
+## Point of the circuit, t from 0 to 1 between control points k and k + 1.
+static func loop_at(k: int, t: float) -> Vector2:
+	var n := LOOP.size()
+	return LOOP[posmod(k, n)].cubic_interpolate(LOOP[posmod(k + 1, n)], LOOP[posmod(k - 1, n)], LOOP[posmod(k + 2, n)], t)

@@ -64,6 +64,8 @@ func pose(b: Motorcycle, grips: Array[Node3D], pegs: Array[Node3D], delta: float
 	_hang = lerpf(_hang, 0.0 if b.grounded else 1.0, ease.call(6.0))
 	_roll = lerpf(_roll, b.lean, ease.call(10.0))
 	# Legs soak up the bumps: the hips lag behind the bike.
+	# The spring blows up on long frames.
+	delta = minf(delta, 0.03)
 	_bounce_speed += (-_bounce * 150.0 - _bounce_speed * 14.0 - b.shock * 9.0) * delta
 	_bounce = clampf(_bounce + _bounce_speed * delta, -0.16, 0.08)
 

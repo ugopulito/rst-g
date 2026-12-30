@@ -6,13 +6,18 @@
     "namaqualand_stones_01": "1k",
     "wild_rooibos_bush": "1k",
     "dead_tree_trunk_02": "2k",
-    "dry_branches_medium_01": "1k"
+    "dry_branches_medium_01": "1k",
+    "old_tyre": "1k",
+    "Barrel_01": "1k"
   },
   "textures": {
     "withered_grass": "2k",
     "dry_ground_rocks": "2k",
     "coast_sand_01": "2k",
-    "bark_willow_02": "2k"
+    "bark_willow_02": "2k",
+    "eucalyptus_bark": "1k",
+    "rough_linen": "1k",
+    "hessian_230": "1k"
   },
   "maps": {
     "jacaranda_tree": {

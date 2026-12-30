@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://scripts/soundscape.gd" id="soundscape"]
 [ext_resource type="PackedScene" path="res://scenes/motorcycle.tscn" id="moto"]
 [ext_resource type="Script" path="res://scripts/graphics.gd" id="graphics"]
+[ext_resource type="Script" path="res://scripts/time_trial.gd" id="trial"]
 [ext_resource type="Script" path="res://scripts/ground_deform.gd" id="deform"]
 [ext_resource type="Shader" path="res://shaders/water.gdshader" id="s_water"]
 [ext_resource type="Shader" path="res://shaders/flame.gdshader" id="s_flame"]
@@ -144,6 +145,9 @@ sun = NodePath("../Sun")
 grass = NodePath("../Grass")
 water = NodePath("../Waterhole")
 
+[node name="TimeTrial" type="Node3D" parent="."]
+script = ExtResource("trial")
+
 [node name="Tracks" type="MeshInstance3D" parent="."]
 script = ExtResource("deform")
 
@@ -201,6 +205,19 @@ offset_bottom = -20.0
 horizontal_alignment = 2
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
 theme_override_font_sizes/font_size = 30
+
+[node name="Lap" type="Label" parent="HUD"]
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -280.0
+offset_top = 16.0
+offset_right = -28.0
+grow_horizontal = 0
+horizontal_alignment = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
+theme_override_font_sizes/font_size = 28
 
 [node name="Toast" type="Label" parent="HUD"]
 anchors_preset = 7

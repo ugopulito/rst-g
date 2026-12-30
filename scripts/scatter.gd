@@ -15,7 +15,7 @@ var _materials := {}
 func build(data: WorldData) -> void:
 	var bark := _prop("res://assets/textures/bark_willow_02/bark_willow_02_%s.jpg", {"tint": Color(0.70, 0.68, 0.64), "saturation": 0.6, "wind_strength": 0.05, "dust_height": 0.35})
 	var twig := _prop("res://assets/textures/bark_willow_02/bark_willow_02_%s.jpg", {"tint": Color(0.75, 0.6, 0.45), "wind_strength": 0.03})
-	var crown := _shader_mat(FOLIAGE, {"albedo_tex": load(GEN + "acacia_spray.res"), "packed_alpha": true, "alpha_boost": 0.2, "cutoff": 0.4, "tint_a": Color(0.50, 0.60, 0.33), "tint_b": Color(0.92, 0.88, 0.48), "translucency": Color(0.42, 0.44, 0.12), "wind_strength": 0.07})
+	var crown := shader_mat(FOLIAGE, {"albedo_tex": load(GEN + "acacia_spray.res"), "packed_alpha": true, "alpha_boost": 0.2, "cutoff": 0.4, "tint_a": Color(0.50, 0.60, 0.33), "tint_b": Color(0.92, 0.88, 0.48), "translucency": Color(0.42, 0.44, 0.12), "wind_strength": 0.07})
 	var broad := _leaf("searsia_lucida_diffuse", "searsia_lucida_alpha", {"tint_a": Color(0.46, 0.66, 0.26), "tint_b": Color(0.86, 0.94, 0.42), "translucency": Color(0.36, 0.46, 0.08), "wind_strength": 0.05})
 	var soil := _prop("res://assets/textures/dry_ground_rocks/dry_ground_rocks_%s.jpg", {"tint": Color(0.95, 0.60, 0.40), "normal_depth": 1.6})
 
@@ -48,7 +48,7 @@ func build(data: WorldData) -> void:
 
 # --- Materials ----------------------------------------------------------------
 
-static func _shader_mat(shader: Shader, params: Dictionary) -> ShaderMaterial:
+static func shader_mat(shader: Shader, params: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	for k: String in params:
@@ -56,16 +56,21 @@ static func _shader_mat(shader: Shader, params: Dictionary) -> ShaderMaterial:
 	return m
 
 
-func _prop(pattern: String, params: Dictionary) -> ShaderMaterial:
-	var m := _shader_mat(PROP, params)
+static func _prop(pattern: String, params: Dictionary) -> ShaderMaterial:
+	var m := shader_mat(PROP, params)
 	m.set_shader_parameter("albedo_tex", load(pattern % "diff"))
 	m.set_shader_parameter("normal_tex", load(pattern % "nor"))
 	m.set_shader_parameter("arm_tex", load(pattern % "arm"))
 	return m
 
 
+## Tiling material from a texture set of assets/textures.
+static func textured(id: String, params: Dictionary) -> ShaderMaterial:
+	return _prop("res://assets/textures/%s/%s_%%s.jpg" % [id, id], params)
+
+
 func _leaf(diff: String, alpha: String, params: Dictionary) -> ShaderMaterial:
-	var m := _shader_mat(FOLIAGE, params)
+	var m := shader_mat(FOLIAGE, params)
 	m.set_shader_parameter("albedo_tex", load("res://assets/maps/%s.jpg" % diff))
 	m.set_shader_parameter("alpha_tex", load("res://assets/maps/%s.jpg" % alpha))
 	return m
@@ -164,7 +169,7 @@ static func prop_material(id: String, params: Dictionary) -> ShaderMaterial:
 	var scene: Node = (load(MODELS + "%s/%s.gltf" % [id, id]) as PackedScene).instantiate()
 	var mi: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
 	var src: BaseMaterial3D = mi.mesh.surface_get_material(0)
-	var out := _shader_mat(PROP, params)
+	var out := shader_mat(PROP, params)
 	out.set_shader_parameter("albedo_tex", src.albedo_texture)
 	out.set_shader_parameter("normal_tex", src.normal_texture)
 	out.set_shader_parameter("arm_tex", src.roughness_texture)
@@ -195,7 +200,7 @@ func _convert(id: String, src: BaseMaterial3D, params: Dictionary) -> ShaderMate
 		var leaf := _leaf(id + "_alpha", id + "_alpha", {"tint_a": Color(0.85, 0.7, 0.5), "tint_b": Color(1.1, 0.95, 0.65), "translucency": Color(0.25, 0.2, 0.07), "wind_strength": 0.03})
 		leaf.set_shader_parameter("albedo_tex", src.albedo_texture)
 		return leaf
-	var m := _shader_mat(PROP, params)
+	var m := shader_mat(PROP, params)
 	m.set_shader_parameter("albedo_tex", src.albedo_texture)
 	m.set_shader_parameter("normal_tex", src.normal_texture)
 	m.set_shader_parameter("arm_tex", src.roughness_texture)
