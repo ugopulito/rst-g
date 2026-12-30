@@ -3,6 +3,7 @@ extends CharacterBody3D
 ## First-person explorer. Keys are read as physical keycodes (ZQSD on AZERTY).
 
 signal stepped(running: bool)
+signal looked
 
 const WALK := 3.2
 const RUN := 7.5
@@ -14,6 +15,7 @@ const EYE := 1.68
 var flying := false
 ## Water depth at the feet, set by main.gd.
 var water_depth := 0.0
+var riding := false
 var _step := 0.0
 
 @onready var camera: Camera3D = $Camera
@@ -22,17 +24,31 @@ var _step := 0.0
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotation.y -= event.relative.x * 0.0022
+		looked.emit()
 		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.0022, -1.5, 1.5)
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_ESCAPE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		elif event.physical_keycode == KEY_F:
+		elif event.physical_keycode == KEY_F and not riding:
 			flying = not flying
 
 
+## Hands the body and the camera over to a vehicle, or takes them back.
+func board(on: bool) -> void:
+	riding = on
+	flying = false
+	velocity = Vector3.ZERO
+	($Shape as CollisionShape3D).disabled = on
+	if not on:
+		camera.position = Vector3(0, EYE, 0)
+		camera.rotation.z = 0.0
+
+
 func _physics_process(delta: float) -> void:
+	if riding:
+		return
 	var move := Vector3(
 		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), 0,
 		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))).normalized()

@@ -61,6 +61,12 @@
         "mud02.ogg"
       ],
       "page": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud"
+    },
+    "engine": {
+      "url": "https://opengameart.org/sites/default/files/loop_0.wav",
+      "raw": true,
+      "author": "domasx2",
+      "page": "https://opengameart.org/content/racing-car-engine-sound-loops"
     }
   }
 }

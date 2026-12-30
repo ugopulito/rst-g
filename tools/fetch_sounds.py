@@ -58,7 +58,7 @@ def main() -> None:
             for m in item["members"]:
                 hit = next(n for n in z.namelist() if pathlib.PurePosixPath(n).name == m)
                 (OUT / m).write_bytes(z.read(hit))
-        elif item["url"].endswith(".wav"):
+        elif item["url"].endswith(".wav") and not item.get("raw"):
             with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
                 w.setparams((1, 2, RATE, 0, "NONE", ""))
                 w.writeframes(loop(samples(raw), 0.8).tobytes())

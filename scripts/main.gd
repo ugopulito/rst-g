@@ -9,6 +9,9 @@ const DATA: WorldData = preload("res://assets/generated/world.res")
 @onready var water: Waterhole = $Waterhole
 @onready var fire: Campfire = $Campfire
 @onready var sound: Soundscape = $Soundscape
+@onready var moto: Motorcycle = $Motorcycle
+@onready var hint: Label = $HUD/Hint
+@onready var gauge: Label = $HUD/Gauge
 @onready var help: Label = $HUD/Help
 @onready var toast: Label = $HUD/Toast
 
@@ -22,10 +25,13 @@ func _ready() -> void:
 	water.build(DATA, height_tex)
 	fire.build(DATA)
 	player.stepped.connect(_on_step)
+	player.looked.connect(moto.looked)
+	moto.position.y = DATA.height_at(moto.position.x, moto.position.z) + 0.05
 	player.position.y = DATA.height_at(player.position.x, player.position.z) + 0.1
 
 
 func _process(delta: float) -> void:
+	_drive(delta)
 	var eye := get_viewport().get_camera_3d()
 	var cam := eye.global_position
 	RenderingServer.global_shader_parameter_set("view_pos", cam)
@@ -41,9 +47,25 @@ func _process(delta: float) -> void:
 	sound.mix(daylight.hour, daylight.night, cam.y - ground)
 
 
+## Feeds the motorcycle with the ground under it and shows its prompts.
+func _drive(delta: float) -> void:
+	var p := moto.global_position
+	var m := _ground(p)
+	moto.grip_path = clampf(maxf(m.a, m.g * 0.7), 0.0, 1.0)
+	moto.water_depth = water.depth_at(p, DATA.height_at(p.x, p.z))
+	moto.night = daylight.night
+	moto.update_view(DATA, delta)
+	hint.visible = not player.riding and not player.flying and moto.near(player.global_position)
+	gauge.visible = player.riding
+	gauge.text = "%d km/h" % roundi(absf(moto.speed) * 3.6)
+
+
+func _ground(p: Vector3) -> Color:
+	return DATA.mask.get_pixel(clampi(int(p.x - WorldData.ORIGIN), 0, WorldData.SIZE - 1), clampi(int(p.z - WorldData.ORIGIN), 0, WorldData.SIZE - 1))
+
+
 func _on_step(running: bool) -> void:
-	var p := player.global_position
-	var m := DATA.mask.get_pixel(clampi(int(p.x - WorldData.ORIGIN), 0, WorldData.SIZE - 1), clampi(int(p.z - WorldData.ORIGIN), 0, WorldData.SIZE - 1))
+	var m := _ground(player.global_position)
 	sound.footstep("water" if player.water_depth > 0.02 else "path" if maxf(m.a, m.g) > 0.5 else "grass", running)
 
 
@@ -53,7 +75,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	match (event as InputEventKey).physical_keycode:
 		KEY_T:
 			_say(daylight.next_hour())
-		KEY_F:
+		KEY_E:
+			if player.riding:
+				if absf(moto.speed) < 4.0:
+					moto.dismount()
+				else:
+					_say("Ralentis pour descendre")
+			elif hint.visible:
+				moto.mount(player)
+		KEY_F when not player.riding:
 			_say("Vol libre" if not player.flying else "À pied")
 		KEY_H:
 			help.visible = not help.visible

@@ -1,0 +1,131 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/motorcycle.gd" id="script"]
+[ext_resource type="Texture2D" path="res://assets/vehicles/flh1200/flh1200_diff.png" id="diff"]
+[ext_resource type="Texture2D" path="res://assets/vehicles/flh1200/flh1200_nor.jpg" id="nor"]
+[ext_resource type="Texture2D" path="res://assets/vehicles/flh1200/flh1200_arm.png" id="arm"]
+[ext_resource type="ArrayMesh" path="res://assets/generated/moto_body.res" id="body"]
+[ext_resource type="ArrayMesh" path="res://assets/generated/moto_fork.res" id="fork"]
+[ext_resource type="ArrayMesh" path="res://assets/generated/moto_wheel_front.res" id="wf"]
+[ext_resource type="ArrayMesh" path="res://assets/generated/moto_wheel_rear.res" id="wr"]
+[ext_resource type="AudioStream" path="res://assets/sounds/engine.wav" id="engine"]
+
+[sub_resource type="StandardMaterial3D" id="paint"]
+albedo_color = Color(0.80, 0.77, 0.72, 1)
+albedo_texture = ExtResource("diff")
+metallic = 1.0
+metallic_texture = ExtResource("arm")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("arm")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("nor")
+ao_enabled = true
+ao_texture = ExtResource("arm")
+
+[sub_resource type="CapsuleShape3D" id="shape"]
+radius = 0.42
+height = 1.3
+
+[sub_resource type="SphereShape3D" id="end"]
+radius = 0.36
+
+[sub_resource type="Gradient" id="fade"]
+colors = PackedColorArray(0.62, 0.47, 0.33, 0.0, 0.62, 0.47, 0.33, 0.22, 0.62, 0.47, 0.33, 0.0)
+offsets = PackedFloat32Array(0, 0.15, 1)
+
+[sub_resource type="Gradient" id="soft"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="puff"]
+gradient = SubResource("soft")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.95, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="dust_mat"]
+transparency = 1
+cull_mode = 2
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("puff")
+roughness = 1.0
+billboard_mode = 3
+
+[sub_resource type="QuadMesh" id="dust_quad"]
+material = SubResource("dust_mat")
+size = Vector2(1, 1)
+
+[sub_resource type="Curve" id="grow"]
+_data = [Vector2(0, 0.35), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[node name="Motorcycle" type="CharacterBody3D"]
+floor_max_angle = 0.95
+floor_snap_length = 0.45
+script = ExtResource("script")
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+shape = SubResource("shape")
+
+[node name="ShapeFront" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, -0.78)
+shape = SubResource("end")
+
+[node name="ShapeRear" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, 0.7)
+shape = SubResource("end")
+
+[node name="Model" type="Node3D" parent="."]
+
+[node name="Body" type="MeshInstance3D" parent="Model"]
+material_override = SubResource("paint")
+mesh = ExtResource("body")
+
+[node name="WheelRear" type="MeshInstance3D" parent="Model"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3306, 0.696)
+material_override = SubResource("paint")
+mesh = ExtResource("wr")
+
+[node name="Fork" type="MeshInstance3D" parent="Model"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.957, -0.5394)
+material_override = SubResource("paint")
+mesh = ExtResource("fork")
+
+[node name="WheelFront" type="MeshInstance3D" parent="Model/Fork"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.6264, -0.3306)
+material_override = SubResource("paint")
+mesh = ExtResource("wf")
+
+[node name="Lamp" type="SpotLight3D" parent="Model/Fork"]
+transform = Transform3D(1, 0, 0, 0, 0.9962, 0.0872, 0, -0.0872, 0.9962, 0, -0.02, -0.32)
+visible = false
+light_color = Color(1, 0.9, 0.72, 1)
+light_energy = 45.0
+spot_range = 60.0
+spot_attenuation = 0.9
+spot_angle = 32.0
+
+[node name="Engine" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+stream = ExtResource("engine")
+unit_size = 5.0
+max_distance = 120.0
+
+[node name="Dust" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0.85)
+emitting = false
+amount = 48
+lifetime = 1.7
+mesh = SubResource("dust_quad")
+direction = Vector3(0, 0.6, 1)
+spread = 28.0
+gravity = Vector3(0.3, 0.25, 0.1)
+initial_velocity_min = 0.6
+initial_velocity_max = 1.8
+scale_amount_min = 0.7
+scale_amount_max = 1.7
+scale_amount_curve = SubResource("grow")
+color_ramp = SubResource("fade")
