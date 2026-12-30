@@ -15,7 +15,7 @@ func _run():
 	for g in [.3,1.0]:
 		b.global_position=Vector3(-15,b._height(-15,-42),-42); b.rotation.y=.8; b.velocity=Vector3.ZERO; await axis(5,g); var gears:=[]; var top:=0.0
 		for i in 360: await physics_frame; top=maxf(top,s._revs); if not gears.has(s._gear): gears.append(s._gear)
-		print("gachette ",g,": 3 s -> ",snappedf(b.speed*3.6,1)," km/h, rapports ",gears,", regime max ",snappedf(top*120,1)," tr/min, volumes ",s._engine.map(func(q): return snappedf(db_to_linear(q.volume_db),.01)))
+		print("gachette ",g,": 3 s -> ",snappedf(b.speed*3.6,1)," km/h, rapports ",gears,", regime max ",snappedf(top*120,1)," tr/min, volumes ",(s._pull+s._coast).map(func(q): return snappedf(db_to_linear(q.volume_db),.01)))
 	await axis(5,0.0); await axis(4,1.0); await wait(30); print("LT 0,25 s: ",snappedf(b.speed*3.6,1)," km/h"); await axis(4,0.0)
 	b.velocity=-b.global_basis.z*14; y=b.rotation.y; await axis(0,-.5); await wait(60); print("demi-stick gauche: ",snappedf(rad_to_deg(b.rotation.y-y),1)," deg"); await axis(0,0.0)
 	var was: int=m.graphics.level

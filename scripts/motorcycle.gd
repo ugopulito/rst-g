@@ -11,25 +11,25 @@ signal landed(force: float)
 signal fell
 
 ## Thrust in m/s2: capped by grip at low speed, then by the engine power.
-const THRUST := 9.5
+const THRUST := 8.6
 const POWER := 165.0
 const BRAKE := 15.0
 const REVERSE := 2.5
 ## Top speeds in m/s: on a path, then through the grass.
 const TOP_PATH := 43.0
 const TOP_GRASS := 32.0
-const GRAVITY := 12.5
+const GRAVITY := 14.0
 const REACH := 3.2
 ## Suspension of the sprung mass: stiffness, damping, travel in metres.
-const SPRING := 190.0
-const DAMPING := 15.0
+const SPRING := 130.0
+const DAMPING := 13.0
 const TRAVEL := 0.22
 ## Gap under the tyres before the bike counts as flying, and fastest take-off.
-const DROOP := 0.17
+const DROOP := 0.22
 const MAX_RISE := 10.0
 ## Wheelie, in rad/s2: weight holding the front down, and lift per m/s2 of thrust.
 const FRONT_WEIGHT := 14.0
-const THRUST_LIFT := 1.80
+const THRUST_LIFT := 1.55
 ## Angle the rider holds with the lift key, with and without throttle (radians).
 const BALANCE := 0.80
 const HOP := 0.42
@@ -39,11 +39,11 @@ const LOOP_OUT := 1.22
 ## Falls: speed lost against an obstacle and landing speed (m/s), then landing
 ## angles off the ground, nose down, nose up and sideways (radians).
 const CRASH_HIT := 8.5
-const CRASH_IMPACT := 20.5
+const CRASH_IMPACT := 21.7
 const CRASH_NOSE := 1.05
 const CRASH_TAIL := 1.15
 const CRASH_ROLL := 0.95
-const FLIP_RATE := 6.6
+const FLIP_RATE := 7.0
 ## Steering head axis, tilted back like the fork.
 const HEAD_AXIS := Vector3(0, 0.891, 0.454)
 const SWING_ARM := 0.67
@@ -200,10 +200,10 @@ func _physics_process(delta: float) -> void:
 		turn = Input.get_axis("bike_right", "bike_left")
 		hand_brake = Input.is_action_pressed("bike_hand_brake")
 	var lift := rider != null and Input.is_action_pressed("bike_lift")
-	# A key is all or nothing: the throttle opens in a fifth of a second.
-	_throttle = move_toward(_throttle, maxf(gas, 0.0), delta * (5.0 if gas > 0.0 else 12.0))
+	# A key is all or nothing: the throttle opens in a third of a second.
+	_throttle = move_toward(_throttle, maxf(gas, 0.0), delta * (3.2 if gas > 0.0 else 12.0))
 	_thrust = 0.0
-	steer = lerpf(steer, turn, minf(delta * 8.0, 1.0))
+	steer = lerpf(steer, turn, minf(delta * 5.5, 1.0))
 	softness = tracks.softness(global_position.x, global_position.z)
 
 	var forward := -global_basis.z
@@ -275,7 +275,7 @@ func _physics_process(delta: float) -> void:
 			return
 	position.x = clampf(position.x, -Player.LIMIT, Player.LIMIT)
 	position.z = clampf(position.z, -Player.LIMIT, Player.LIMIT)
-	lean = lerpf(lean, clampf(rate * speed / 9.8 + drift * 0.05, -0.75, 0.75), minf(delta * 6.0, 1.0))
+	lean = lerpf(lean, clampf(rate * speed / 9.8 + drift * 0.05, -0.75, 0.75), minf(delta * 4.2, 1.0))
 	_whip = lerpf(_whip, steer * 0.95 if not grounded else 0.0, minf(delta * (4.0 if not grounded else 9.0), 1.0))
 	_best_whip = maxf(_best_whip, absf(_whip)) if not grounded else 0.0
 	_suspension(delta)
@@ -298,7 +298,7 @@ func _ride_ground(gas: float, lift: bool, delta: float) -> void:
 			if _touch_down(slope):
 				return
 			landed.emit(impact)
-			_sag_speed -= Vector2.ONE * minf(impact * 0.55, 4.5)
+			_sag_speed -= Vector2.ONE * minf(impact * 0.65, 5.0)
 			# Rear wheel first: the front still has to come down.
 			wheelie = clampf(_pitch - slope, 0.0, 1.0)
 			_wheelie_rate = 0.0
@@ -377,13 +377,13 @@ func crash(thrown: Vector3, spin: float) -> void:
 
 func _on_landed(force: float) -> void:
 	if force > 1.5 and rider:
-		engine.hit("thud", force / 13.0)
+		engine.hit("landing", force / 13.0, 0.85)
 		Pad.rumble(0.0, force / 13.0, 0.12 + force * 0.012)
 
 
 func _on_fell() -> void:
-	engine.hit("thud", 1.0)
-	engine.hit("crash", 0.8)
+	engine.hit("bike", 1.0, 0.55)
+	get_tree().create_timer(0.3).timeout.connect(engine.hit.bind("body", 0.7, 0.9))
 	Pad.rumble(0.6, 1.0, 0.45)
 
 
@@ -446,7 +446,7 @@ func _lift_front(gas: float, lift: bool, hand_brake: bool, delta: float) -> void
 		# The rider pulls on the bar, then balances with the throttle.
 		_held = _held + delta if gas > 0.0 and wheelie > 0.6 else maxf(_held - delta * 3.0, 0.0)
 		var goal := BALANCE + CREEP * maxf(_held - 1.5, 0.0) if gas > 0.0 else HOP
-		turn = (goal - wheelie) * 34.0 - _wheelie_rate * 7.5
+		turn = (goal - wheelie) * 11.0 - _wheelie_rate * 5.5
 	else:
 		_held = 0.0
 		# Without pulling, the rider eases off before going over backwards.
@@ -470,7 +470,7 @@ func _lift_front(gas: float, lift: bool, hand_brake: bool, delta: float) -> void
 
 ## Front (x) and rear (y) travel, pushed by bumps, throttle and brakes.
 func _suspension(delta: float) -> void:
-	var load := Vector2(_accel, -_accel) * 0.006 - Vector2.ONE * absf(lean) * 0.05
+	var load := Vector2(_accel, -_accel) * 0.008 - Vector2.ONE * absf(lean) * 0.05
 	if not grounded:
 		load = Vector2.ONE * 0.09
 	_sag_speed += ((load - _sag) * SPRING - _sag_speed * DAMPING) * delta

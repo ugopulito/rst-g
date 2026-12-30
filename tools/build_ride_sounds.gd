@@ -5,17 +5,22 @@ extends SceneTree
 const SRC := "res://.godot/recordings/"
 const OUT := "res://assets/sounds/ride/"
 ## Engine takes: recording, start and length (s), firing rate near the start (Hz).
-const ENGINE := [["idle", 1.0, 5.4, 14.3], ["onboard", 0.2, 7.4, 26.7], ["jump", 7.4, 1.25, 38.0], ["jump", 1.55, 2.7, 68.0]]
+## pull_*: throttle open; coast_*: closed. The idle is shared.
+const ENGINE := {
+	"idle": ["idle", 1.0, 5.4, 14.3],
+	"pull_0": ["onboard", 0.2, 7.4, 26.7], "pull_1": ["pull", 15.6, 2.3, 49.5], "pull_2": ["pull", 25.45, 1.35, 57.5],
+	"coast_0": ["onboard", 0.2, 7.4, 26.7], "coast_1": ["jump", 7.4, 1.25, 38.0], "coast_2": ["jump", 1.55, 2.7, 68.0],
+}
 ## Loops without a pitch: recording, start and length (s).
 const LOOPS := {"slide": 0.8, "roll": 4.0}
-const HITS := ["thud", "crash", "splash"]
+const HITS := ["thud", "splash"]
 var rate := AudioServer.get_mix_rate()
 
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT)
-	for k in ENGINE.size():
-		_engine(k)
+	for id: String in ENGINE:
+		_engine(id)
 	for id: String in LOOPS:
 		var s := _decode(id)
 		var a := int(LOOPS[id] * rate)
@@ -38,7 +43,7 @@ func _decode(id: String) -> PackedFloat32Array:
 	var p := mp3.instantiate_playback()
 	p.start(0.0)
 	var out := PackedFloat32Array()
-	var left := int(minf(mp3.get_length(), 20.0) * rate)
+	var left := int(minf(mp3.get_length(), 30.0) * rate)
 	while left > 0:
 		var f: PackedVector2Array = p.mix_audio(1.0, mini(4096, left))
 		if f.is_empty():
@@ -50,8 +55,8 @@ func _decode(id: String) -> PackedFloat32Array:
 
 
 ## Follows the firing rate of a take, then resamples it to a constant one.
-func _engine(k: int) -> void:
-	var e: Array = ENGINE[k]
+func _engine(id: String) -> void:
+	var e: Array = ENGINE[id]
 	var all := _decode(e[0])
 	var s := all.slice(int(e[1] * rate), int((e[1] + e[2]) * rate))
 	const D := 8
@@ -101,8 +106,8 @@ func _engine(k: int) -> void:
 		out.append(lerpf(s[i], s[i + 1], pos - i))
 		var q := clampf(pos / D / hop, 0.0, track.size() - 1.001)
 		pos += mean / lerpf(track[int(q)], track[int(q) + 1], q - int(q))
-	print("engine_%d: %.1f Hz, range %.1f-%.1f, match %.2f" % [k, mean, Array(track).min(), Array(track).max(), trust / track.size()])
-	_save("engine_%d" % k, _seam(_flat(out), int(rate / mean * 6.0), int(rate / mean)), mean, true)
+	print("%s: %.1f Hz, range %.1f-%.1f, match %.2f" % [id, mean, Array(track).min(), Array(track).max(), trust / track.size()])
+	_save(id, _seam(_flat(out), int(rate / mean * 6.0), int(rate / mean)), mean, true)
 
 
 ## Evens out the loudness over a quarter of a second.
