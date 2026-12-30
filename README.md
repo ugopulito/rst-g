@@ -64,6 +64,7 @@ godot --headless --path . --import                          # importe les assets
 godot --headless --path . -s tools/bake_world.gd            # régénère le monde (10 s)
 blender --background --python tools/build_bike.py -- assets/vehicles/enduro.glb    # modélise la moto
 blender --background --python tools/build_rider.py -- assets/characters/rider.glb  # modélise le pilote et son squelette
+blender --background --python tools/fit_twin.py -- <source.glb> assets/vehicles/local/twin.glb  # prépare l'Africa Twin (voir Crédits)
 blender --background --python tools/build_gates.py -- assets/props/gates.glb    # modélise les portes de la course
 godot --path . -s tools/capture.gd -- <dossier> nom:x,z,hauteur,lacet,tangage[,heure]
 ```
@@ -97,4 +98,4 @@ Performances, avec affichage (Godot Windows, jamais depuis WSL) : `-s tools/test
 
 ## Crédits
 
-Modèles et textures : [Poly Haven](https://polyhaven.com), licence CC0. Sons : [OpenGameArt](https://opengameart.org), licence CC0 (Thimras, PagDev, Wolfgang_). Moto : [Freesound](https://freesound.org), licence CC0 (Singular_Estudio, kyles et autres, voir le manifeste). Moto et pilote : modélisés par le projet. Liste dans `assets/manifest.json`. Acacias, buissons, herbe et termitières : générés par le projet.
+Modèles et textures : [Poly Haven](https://polyhaven.com), licence CC0. Sons : [OpenGameArt](https://opengameart.org), licence CC0 (Thimras, PagDev, Wolfgang_). Moto : [Freesound](https://freesound.org), licence CC0 (Singular_Estudio, kyles et autres, voir le manifeste). Moto et pilote : modélisés par le projet. Liste dans `assets/manifest.json`. Africa Twin : « [2023 Honda CRF1100L Africa Twin](https://sketchfab.com/3d-models/2023-honda-crf1100l-africa-twin-9486b2638448488ea7e86a753aec0b80) » de VTX_car, CC BY-NC-SA (pas d'usage commercial), provenance incertaine : le fichier reste hors du dépôt, dans `assets/vehicles/local/`, et la moto n'apparaît au garage que s'il est présent. Acacias, buissons, herbe et termitières : générés par le projet.

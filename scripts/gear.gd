@@ -34,11 +34,22 @@ static func colour(i: int) -> Color:
 	return PALETTE[i][1]
 
 
+## Bodywork of the models that keep their own textures: material name -> look it follows.
+const PAINTED := {"twin_paint": "main"}
+
+
 ## Changes materials already in place: material name -> shader parameters.
 static func paint(root: Node, looks: Dictionary) -> void:
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
 			var id := mi.mesh.surface_get_material(s).resource_name
+			if PAINTED.has(id):
+				# Tinted copy, once per bike: the imported material is shared.
+				var own: StandardMaterial3D = mi.get_surface_override_material(s)
+				if own == null:
+					own = mi.mesh.surface_get_material(s).duplicate()
+					mi.set_surface_override_material(s, own)
+				own.albedo_color = looks[PAINTED[id]].base
 			for k: String in looks.get(id, {}):
 				(mi.get_surface_override_material(s) as ShaderMaterial).set_shader_parameter(k, looks[id][k])
 
@@ -48,6 +59,8 @@ static func dress(root: Node, mud_top: float) -> void:
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
 			var id := mi.mesh.surface_get_material(s).resource_name
+			if not LOOKS.has(id):
+				continue
 			if not cache.has(id):
 				var m := ShaderMaterial.new()
 				m.shader = preload("res://shaders/gear.gdshader")

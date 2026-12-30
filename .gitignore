@@ -1,3 +1,5 @@
 .godot/
 __pycache__/
+# Models that may not be shared (licence): prepared by tools/fit_twin.py.
+assets/vehicles/local/
 tools/tests/*.uid

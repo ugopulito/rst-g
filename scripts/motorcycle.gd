@@ -191,6 +191,10 @@ func equip(i: int) -> void:
 	model.remove_child(figure)
 	Bikes.fit(model, i)
 	Gear.dress(model, 1.1)
+	front_axle = -(fork.position + slider.position).z
+	rear_axle = (swing.position + wheel_rear.position).z
+	_slider_rest = slider.position
+	figure.position = spec.get("seat", Vector3.ZERO)
 	_tyres = [_tyre(wheel_front), _tyre(wheel_rear)]
 	model.add_child(figure)
 
@@ -601,7 +605,8 @@ func _move_camera(delta: float, pace: float) -> void:
 	cam.fov = lerpf(cam.fov, 66.0 + 24.0 * pace, minf(delta * 4.0, 1.0))
 
 
-## Private copy of the rubber of a wheel, to flatten it on its own.
+## Private copy of the rubber of a wheel, to flatten it on its own; null when the
+## model has its own textures.
 func _tyre(wheel: Node3D) -> ShaderMaterial:
 	var mat: ShaderMaterial
 	for mi: MeshInstance3D in wheel.find_children("*", "MeshInstance3D", true, false) + ([wheel] if wheel is MeshInstance3D else []):
@@ -617,6 +622,8 @@ func _tyre(wheel: Node3D) -> ShaderMaterial:
 func _squash() -> void:
 	const E := 0.15
 	for k in 2:
+		if _tyres[k] == null:
+			continue
 		var p := (wheel_front if k == 0 else wheel_rear).global_position
 		if not grounded or crashed:
 			_tyres[k].set_shader_parameter("floor_plane", Vector4.ZERO)

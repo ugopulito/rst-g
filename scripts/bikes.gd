@@ -1,10 +1,10 @@
 class_name Bikes
-## The motorcycles to choose from: character, engine note and bolt-on parts. All of
-## them share the modelled enduro.
+## The motorcycles to choose from: character, engine note and looks. The first ones
+## share the modelled enduro with bolt-on parts; the others bring their own model.
 
 ## thrust (m/s2), power, top speeds on a path and in the grass (m/s), agility of the
 ## steering, tyre grip, weight on the front wheel, engine note, size, extra parts.
-const LIST: Array[Dictionary] = [
+const BASE := [
 	{"name": "Enduro 300", "note": "Équilibrée, à l'aise partout", "thrust": 8.6, "power": 165.0, "top_path": 43.0, "top_grass": 32.0,
 		"agility": 1.0, "grip": 1.0, "front": 14.0, "tone": 1.0, "size": 1.0, "kit": ""},
 	{"name": "Cross 250", "note": "Vive et légère, se cabre facilement", "thrust": 9.6, "power": 158.0, "top_path": 38.0, "top_grass": 31.0,
@@ -12,7 +12,23 @@ const LIST: Array[Dictionary] = [
 	{"name": "Rallye 450", "note": "Stable et rapide, lourde en virage", "thrust": 8.0, "power": 200.0, "top_path": 49.0, "top_grass": 37.0,
 		"agility": 0.88, "grip": 1.10, "front": 15.5, "tone": 0.88, "size": 1.04, "kit": "raid"},
 ]
+## Bikes with a model kept out of the repository: listed only when the file is there.
+## seat: shift of the rider, in metres (up, then back).
+const LOCAL := [
+	{"name": "Africa Twin 1100", "note": "Gros trail : coupleux, stable, lourd", "thrust": 8.4, "power": 235.0, "top_path": 52.0, "top_grass": 38.0,
+		"agility": 0.82, "grip": 1.12, "front": 16.0, "tone": 0.72, "size": 1.0, "kit": "", "model": "res://assets/vehicles/local/twin.glb", "seat": Vector3(0, -0.09, 0.09)},
+]
+const ENDURO := "res://assets/vehicles/enduro.glb"
+const PARTS: Array[NodePath] = [^"Body", ^"Body/PegL", ^"Body/PegR", ^"Fork", ^"Fork/GripL", ^"Fork/GripR", ^"Fork/Slider", ^"Fork/Slider/WheelFront", ^"Swing", ^"Swing/WheelRear"]
 const KIT := &"Kit"
+
+static var LIST: Array[Dictionary] = _available()
+
+
+static func _available() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	out.assign(BASE + LOCAL.filter(func(b: Dictionary) -> bool: return ResourceLoader.exists(b.model)))
+	return out
 
 
 ## Fits a model with the size and the parts of bike i. Dress it afterwards.
@@ -24,6 +40,18 @@ static func fit(model: Node3D, i: int) -> void:
 			var old := part.get_node(NodePath(KIT))
 			part.remove_child(old)
 			old.free()
+	# Same node names in every model: only meshes and places change.
+	var source: Node3D = (load(LIST[i].get("model", ENDURO)) as PackedScene).instantiate()
+	for path in PARTS:
+		var to: Node3D = model.get_node(path)
+		var from: Node3D = source.get_node(path)
+		to.transform = from.transform
+		if to is MeshInstance3D:
+			var mi := to as MeshInstance3D
+			mi.mesh = (from as MeshInstance3D).mesh
+			for s in mi.get_surface_override_material_count():
+				mi.set_surface_override_material(s, null)
+	source.free()
 	match LIST[i].kit:
 		"cross":
 			# Number plate over the headlight.
