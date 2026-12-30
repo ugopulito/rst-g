@@ -9,12 +9,15 @@ const SEAT := Vector3(1.075, -0.12, 31.0)
 const TUCK := Vector3(1.075, -0.20, 44.0)
 const STAND := Vector3(1.37, -0.24, 54.0)
 const CORNER := Vector3(1.075, 0.06, 14.0)
+## Weight back, arms stretched, to hold the front wheel up.
+const WHEELIE := Vector3(1.09, -0.36, 26.0)
 const CROUCH := Vector3(1.17, -0.38, 62.0)
 
 var _skeleton: Skeleton3D
 var _rest: Dictionary[String, Transform3D] = {}
 var _ids := {}
 var _hips := SEAT
+var _back := 0.0
 var _stand := 0.0
 var _corner := 0.0
 var _side := 1.0
@@ -44,7 +47,8 @@ func pose(b: Motorcycle, grips: Array[Node3D], pegs: Array[Node3D], delta: float
 	# Rough ground makes the rider stand, a smooth stretch lets them sit again.
 	_rough = maxf(_rough - delta * 0.55, clampf(absf(b.shock) * 0.22, 0.0, 1.0))
 	var turning := smoothstep(0.24, 0.50, absf(b.lean)) * smoothstep(2.5, 5.0, pace) * (1.0 - smoothstep(17.0, 22.0, pace)) * float(b.grounded)
-	var want_stand := 1.0 if not b.grounded else clampf(smoothstep(0.25, 0.6, _rough) + smoothstep(0.22, 0.42, absf(b.pitch)), 0.0, 1.0) * (1.0 - turning) * smoothstep(2.0, 5.0, pace)
+	_back = lerpf(_back, smoothstep(0.08, 0.45, b.wheelie), ease.call(9.0))
+	var want_stand := 1.0 if not b.grounded else clampf(smoothstep(0.25, 0.6, _rough) + smoothstep(0.22, 0.42, absf(b.pitch)), 0.0, 1.0) * (1.0 - turning) * smoothstep(2.0, 5.0, pace) * (1.0 - _back)
 	_stand = lerpf(_stand, want_stand, ease.call(9.0 if want_stand > _stand else 3.0))
 	_corner = lerpf(_corner, turning, ease.call(7.0))
 	if turning > 0.1:
@@ -57,10 +61,11 @@ func pose(b: Motorcycle, grips: Array[Node3D], pegs: Array[Node3D], delta: float
 	_bounce_speed += (-_bounce * 150.0 - _bounce_speed * 14.0 - b.shock * 9.0) * delta
 	_bounce = clampf(_bounce + _bounce_speed * delta, -0.16, 0.08)
 
-	var drive := clampf(b.push / 9.0, -1.0, 1.0)
-	var goal := SEAT.lerp(TUCK, clampf(smoothstep(14.0, 25.0, pace) + maxf(drive, 0.0) * 0.35, 0.0, 1.0))
+	var drive := clampf(b.push / 15.0, -1.0, 1.0)
+	var goal := SEAT.lerp(TUCK, clampf(smoothstep(20.0, 36.0, pace) + maxf(drive, 0.0) * 0.35, 0.0, 1.0))
 	goal = goal.lerp(CORNER, _corner)
 	goal = goal.lerp(STAND.lerp(CROUCH, clampf(smoothstep(0.0, 6.0, -b.rise) * _hang * 0.5 + maxf(-drive, 0.0) * 0.5, 0.0, 1.0)), _stand)
+	goal = goal.lerp(WHEELIE, _back)
 	# Weight against the slope: forward uphill, back downhill.
 	goal.y += clampf(b.pitch, -0.6, 0.6) * 0.28 * _stand - drive * -0.03
 	_hips = _hips.lerp(goal, ease.call(10.0))

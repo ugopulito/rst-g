@@ -167,7 +167,7 @@ offset_left = 20.0
 offset_top = 16.0
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
 theme_override_font_sizes/font_size = 15
-text = "ZQSD marcher ou conduire   Maj courir   Espace sauter ou freiner   E moto   C vue   F vol libre
+text = "ZQSD marcher ou conduire   Maj courir ou lever la roue avant   Espace sauter ou freiner   E moto   C vue   F vol libre
 T changer l'heure   Échap souris   H masquer l'aide"
 
 [node name="Hint" type="Label" parent="HUD"]

@@ -23,7 +23,7 @@ Mesures et captures : `tools/bench.gd`, lancé avec le Godot Windows sur cette c
 | Marcher / courir | ZQSD (touches physiques) / Maj |
 | Sauter | Espace |
 | Monter sur la moto / en descendre | E (à moins de 3 m / presque à l'arrêt) |
-| Conduire | Z gaz, S frein puis marche arrière, Q / D tourner, Espace frein fort |
+| Conduire | Z gaz, S frein puis marche arrière, Q / D tourner, Espace frein fort, Maj lever la roue avant (tenue avec les gaz) |
 | Vue poursuite / vue pilote | C (sur la moto) |
 | Vol libre (monter / descendre) | F (Espace / Ctrl) |
 | Avancer l'heure | T : aube, midi, fin d'après-midi, coucher, nuit |

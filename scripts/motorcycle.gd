@@ -4,12 +4,14 @@ extends CharacterBody3D
 ## slides on loose ground and flies off crests. The ground is read from the height
 ## map and the ruts; the physics engine only handles trees and rocks.
 
-const POWER := 9.5
-const BRAKE := 12.0
+## Thrust in m/s2: capped by grip at low speed, then by the engine power.
+const THRUST := 16.0
+const POWER := 230.0
+const BRAKE := 15.0
 const REVERSE := 2.5
 ## Top speeds in m/s: on a path, then through the grass.
-const TOP_PATH := 27.0
-const TOP_GRASS := 20.0
+const TOP_PATH := 43.0
+const TOP_GRASS := 32.0
 const GRAVITY := 12.5
 const REACH := 3.2
 ## Suspension of the sprung mass: stiffness, damping, travel in metres.
@@ -18,7 +20,13 @@ const DAMPING := 15.0
 const TRAVEL := 0.22
 ## Gap under the tyres before the bike counts as flying, and fastest take-off.
 const DROOP := 0.17
-const MAX_RISE := 8.0
+const MAX_RISE := 10.0
+## Wheelie, in rad/s2: weight holding the front down, and lift per m/s2 of thrust.
+const FRONT_WEIGHT := 14.0
+const THRUST_LIFT := 1.08
+## Angle the rider holds with the lift key, with and without throttle (radians).
+const BALANCE := 0.80
+const HOP := 0.42
 ## Steering head axis, tilted back like the fork.
 const HEAD_AXIS := Vector3(0, 0.891, 0.454)
 const SWING_ARM := 0.67
@@ -46,6 +54,11 @@ var softness := 0.0
 var _data: WorldData
 var _pitch := 0.0
 var _pitch_rate := 0.0
+## Angle of the bike above the ground, turning around the rear axle.
+var wheelie := 0.0
+var _wheelie_rate := 0.0
+var _thrust := 0.0
+var _throttle := 0.0
 ## Vertical speed the bike would keep if the ground vanished.
 var _rise := 0.0
 var _sag := Vector2.ZERO
@@ -55,7 +68,7 @@ var _shake := 0.0
 var _last_sag := 0.0
 ## Read by the rider's animation: pitch, vertical speed, acceleration, jolts.
 var pitch: float:
-	get: return _pitch
+	get: return _pitch + wheelie
 var rise: float:
 	get: return _rise
 var push: float:
@@ -150,7 +163,11 @@ func _physics_process(delta: float) -> void:
 		gas = float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 		turn = float(Input.is_physical_key_pressed(KEY_A)) - float(Input.is_physical_key_pressed(KEY_D))
 		hand_brake = Input.is_physical_key_pressed(KEY_SPACE)
-	steer = lerpf(steer, turn, minf(delta * 5.0, 1.0))
+	var lift := rider != null and Input.is_physical_key_pressed(KEY_SHIFT)
+	# A key is all or nothing: the throttle opens in a fifth of a second.
+	_throttle = move_toward(_throttle, maxf(gas, 0.0), delta * (5.0 if gas > 0.0 else 12.0))
+	_thrust = 0.0
+	steer = lerpf(steer, turn, minf(delta * 8.0, 1.0))
 	softness = tracks.softness(global_position.x, global_position.z)
 
 	var forward := -global_basis.z
@@ -164,7 +181,11 @@ func _physics_process(delta: float) -> void:
 		var top := lerpf(TOP_GRASS, TOP_PATH, grip_path) * lerpf(1.0, 0.62, softness) * lerpf(1.0, 0.2, smoothstep(0.1, 0.9, water_depth))
 		var hold := lerpf(1.0, 0.45, softness)
 		if gas > 0.0:
-			speed += POWER * lerpf(1.0, 0.75, softness) * (1.0 - clampf(speed / top, 0.0, 1.0)) * delta if speed >= 0.0 else BRAKE * delta
+			if speed >= 0.0:
+				_thrust = _throttle * minf(THRUST, POWER / maxf(speed, 1.0)) * lerpf(1.0, 0.65, softness) * (1.0 - pow(clampf(speed / top, 0.0, 1.0), 3.0))
+				speed += _thrust * delta
+			else:
+				speed += BRAKE * delta
 		elif gas < 0.0:
 			speed = move_toward(speed, 0.0, BRAKE * hold * delta) if speed > 0.05 else maxf(speed - REVERSE * delta, -REVERSE)
 		speed = move_toward(speed, 0.0, (0.8 + 1.4 * softness if rider else 6.0) * delta)
@@ -177,7 +198,9 @@ func _physics_process(delta: float) -> void:
 		# Loose ground, a locked wheel or full throttle in a turn let the rear go.
 		var grip := lerpf(7.0, 2.6, softness) * (0.35 if hand_brake else 1.0) * (1.0 - 0.35 * absf(steer) * maxf(gas, 0.0))
 		drift *= exp(-grip * delta)
-		rate = steer * clampf(speed / 4.0, -1.0, 1.0) * lerpf(1.9, 0.75, clampf(absf(speed) / TOP_PATH, 0.0, 1.0)) * (1.35 if hand_brake else 1.0)
+		rate = steer * clampf(speed / 3.0, -1.0, 1.0) * minf(2.2, 17.0 / maxf(absf(speed), 1.0)) * (1.35 if hand_brake else 1.0)
+		# The front wheel steers less and less as it leaves the ground.
+		rate *= lerpf(1.0, 0.45, smoothstep(0.05, 0.5, wheelie))
 		var spin := maxf(gas, 0.0) * (1.0 - clampf(speed / 9.0, 0.0, 1.0)) * lerpf(0.5, 1.0, softness)
 		slip = lerpf(slip, clampf(maxf(spin, absf(drift) / 5.0) + 0.35 * softness * maxf(gas, 0.0) + (0.5 if hand_brake and speed > 2.0 else 0.0), 0.0, 1.0), minf(delta * 8.0, 1.0))
 	else:
@@ -187,7 +210,8 @@ func _physics_process(delta: float) -> void:
 	flat = forward * speed + side * drift
 	rotation.y += rate * delta
 	velocity = Vector3(flat.x, velocity.y, flat.z)
-	_ride_ground(gas, delta)
+	_ride_ground(gas, lift, delta)
+	_lift_front(gas, lift, hand_brake, delta)
 	move_and_slide()
 	# A trunk or a rock takes the speed that did not turn into movement.
 	if get_slide_collision_count() > 0:
@@ -202,7 +226,7 @@ func _physics_process(delta: float) -> void:
 
 ## Vertical motion: the wheels follow the ground until it falls away faster than
 ## gravity pulls, then the bike flies.
-func _ride_ground(gas: float, delta: float) -> void:
+func _ride_ground(gas: float, lift: bool, delta: float) -> void:
 	var f := -global_basis.z
 	var next := global_position + velocity * delta
 	var hf := _height(next.x + f.x * front_axle, next.z + f.z * front_axle)
@@ -215,6 +239,10 @@ func _ride_ground(gas: float, delta: float) -> void:
 		if not grounded:
 			impact = maxf(sin(slope) * speed - _rise, 0.0)
 			_sag_speed -= Vector2.ONE * minf(impact * 0.55, 4.5)
+			# Rear wheel first: the front still has to come down.
+			wheelie = clampf(_pitch - slope, 0.0, 1.0)
+			_wheelie_rate = 0.0
+			_pitch -= wheelie
 			_shake = clampf(impact / 9.0, 0.0, 1.0)
 		grounded = true
 		# Smoothed, so that a pebble does not launch the bike but a ramp does.
@@ -227,8 +255,12 @@ func _ride_ground(gas: float, delta: float) -> void:
 			velocity.z *= 0.9
 	else:
 		# Within the droop of the suspension the tyres still touch.
-		if gap > DROOP:
+		if gap > DROOP and grounded:
 			grounded = false
+			_pitch += wheelie
+			_pitch_rate += _wheelie_rate
+			wheelie = 0.0
+			_wheelie_rate = 0.0
 		_rise -= GRAVITY * delta
 		velocity.y = _rise
 	if grounded:
@@ -236,8 +268,33 @@ func _ride_ground(gas: float, delta: float) -> void:
 	else:
 		# In the air: throttle lifts the nose, brake drops it, and it follows the arc.
 		var arc := atan2(velocity.y, maxf(absf(speed), 4.0)) * 0.55
-		_pitch_rate = lerpf(_pitch_rate, (arc - _pitch) * 1.6 + gas * 0.55, minf(delta * 3.0, 1.0))
+		_pitch_rate = lerpf(_pitch_rate, (arc - _pitch) * 1.6 + gas * 0.55 + (1.1 if lift else 0.0), minf(delta * 3.0, 1.0))
 	_pitch = clampf(_pitch + _pitch_rate * delta, -1.1, 1.1)
+
+
+## Thrust lifts the front wheel, weight brings it back.
+func _lift_front(gas: float, lift: bool, hand_brake: bool, delta: float) -> void:
+	if not grounded:
+		return
+	var turn := -FRONT_WEIGHT * cos(minf(wheelie * 1.25, 1.5))
+	if lift and speed > 1.5 and not hand_brake and gas >= 0.0:
+		# The rider pulls on the bar, then balances with the throttle.
+		var goal := BALANCE if gas > 0.0 else HOP
+		turn = (goal - wheelie) * 34.0 - _wheelie_rate * 7.5
+	else:
+		# Without pulling, the rider eases off before going over backwards.
+		turn += _thrust * THRUST_LIFT * (1.0 - smoothstep(0.50, 0.95, wheelie)) - _wheelie_rate * 1.5
+	if gas < 0.0 or hand_brake:
+		turn -= 16.0
+	_wheelie_rate += turn * delta
+	wheelie += _wheelie_rate * delta
+	if wheelie <= 0.0:
+		if _wheelie_rate < -0.8:
+			# The front slams down into its suspension.
+			_sag_speed.x += _wheelie_rate * 0.9
+			_shake = maxf(_shake, clampf(-_wheelie_rate / 7.0, 0.0, 0.7))
+		wheelie = 0.0
+		_wheelie_rate = 0.0
 
 
 ## Front (x) and rear (y) travel, pushed by bumps, throttle and brakes.
@@ -261,7 +318,10 @@ func update_view(delta: float) -> void:
 	else:
 		_contacts = [Vector2.INF, Vector2.INF]
 	model.rotation = Vector3(_pitch + (_sag.x - _sag.y) / (front_axle + rear_axle) * 0.7, 0, lean + (0.0 if rider else 0.2))
-	model.position.y = (_sag.x + _sag.y) * 0.5
+	# Turn around the rear axle, which keeps its height.
+	var axle := Vector3(0, wheel_radius, rear_axle)
+	model.rotation.x += wheelie
+	model.position = Vector3(0, (_sag.x + _sag.y) * 0.5, 0) + axle - Basis(Vector3.RIGHT, wheelie) * axle
 	_animate(delta)
 	figure.visible = rider != null and chase
 	if rider:
@@ -275,9 +335,10 @@ func update_view(delta: float) -> void:
 	roost.color = Color(0.36, 0.22, 0.13).lerp(Color(0.10, 0.065, 0.04), smoothstep(0.1, 0.5, softness))
 	roost.initial_velocity_max = 4.0 + 6.0 * slip
 	var pace := clampf(absf(speed) / TOP_PATH, 0.0, 1.0)
-	# Three gears: the pitch climbs, then drops at each change. A slipping wheel revs.
-	var gear := pace * 3.0
-	var revs := 0.62 + 0.21 * floorf(minf(gear, 2.0)) + 0.75 * (gear - floorf(minf(gear, 2.0)))
+	# Five gears: the pitch climbs, then drops at each change. A slipping wheel revs.
+	var gear := pace * 5.0
+	var low := floorf(minf(gear, 4.0))
+	var revs := 0.72 + 0.13 * low + 0.72 * (gear - low) + 0.12 * _throttle
 	engine.pitch_scale = lerpf(engine.pitch_scale, revs + 0.45 * slip + (0.25 if not grounded else 0.0), minf(delta * 10.0, 1.0))
 	engine.volume_db = -15.0 + 7.0 * maxf(pace, slip * 0.8)
 	if rider:
@@ -315,7 +376,7 @@ func _move_camera(delta: float, pace: float) -> void:
 	else:
 		cam.global_position = model.global_transform * eye + rattle * 0.6
 		cam.rotation.z = lean * 0.45
-	cam.fov = lerpf(cam.fov, 66.0 + 18.0 * pace, minf(delta * 4.0, 1.0))
+	cam.fov = lerpf(cam.fov, 66.0 + 24.0 * pace, minf(delta * 4.0, 1.0))
 
 
 ## Presses both tyres into the ground.
@@ -324,6 +385,8 @@ func _print_wheels(front: Vector2, rear: Vector2) -> void:
 	var now: Array[Vector2] = [front, rear]
 	for k in 2:
 		if _contacts[k] == Vector2.INF:
+			_contacts[k] = now[k]
+		elif k == 0 and wheelie > 0.04:
 			_contacts[k] = now[k]
 		elif _contacts[k].distance_squared_to(now[k]) > 0.0016:
 			tracks.roll(_contacts[k], now[k], 0.11, bite if k == 1 else bite * 0.4)
