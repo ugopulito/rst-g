@@ -343,10 +343,12 @@ func _physics_process(delta: float) -> void:
 	if grounded:
 		lean = lerpf(lean, clampf(rate * speed / 9.8 + drift * 0.05, -0.75, 0.75), minf(delta * 4.2, 1.0))
 	else:
-		# Nothing brings the bike back by itself: only the opposite bar does.
+		# Only with the whip button: turning alone never lays the bike down. Nothing
+		# brings it back by itself either, only the button and the opposite bar.
+		var bar := steer if rider and Input.is_action_pressed("bike_whip") else 0.0
 		# A hop over a bump is too short to throw the bike sideways.
 		_air_time += delta
-		_whip_rate = lerpf(_whip_rate, steer * WHIP_RATE * spec.agility * smoothstep(0.08, 0.35, _air_time), minf(delta * WHIP_RESPONSE, 1.0))
+		_whip_rate = lerpf(_whip_rate, bar * WHIP_RATE * spec.agility * smoothstep(0.08, 0.35, _air_time), minf(delta * WHIP_RESPONSE, 1.0))
 		_whip = clampf(_whip + _whip_rate * delta, -WHIP_MAX, WHIP_MAX)
 		_best_whip = maxf(_best_whip, absf(_whip))
 	_suspension(delta)
@@ -634,10 +636,10 @@ func update_view(delta: float) -> void:
 	var nose := Vector3(0, wheel_radius, -front_axle)
 	model.rotation.x -= stoppie
 	model.position += nose - Basis(Vector3.RIGHT, -stoppie) * nose
-	_tumbling = move_toward(_tumbling, float(crashed and not grounded), delta * 5.0) if crashed else 1.0
+	_tumbling = move_toward(_tumbling, float(crashed and not grounded), delta * 5.0) if crashed else float(not grounded)
 	if crashed:
 		# On its side it rests on bar and peg.
-		model.position += (MIDDLE - model.basis * MIDDLE) * _tumbling
+		model.position += (_aloft - model.basis * MIDDLE) * _tumbling
 	elif not grounded:
 		_aloft.y = lerpf(_aloft.y, MIDDLE.y, minf(delta * 5.0, 1.0))
 		_aloft.z = lerpf(_aloft.z, 0.0, minf(delta * 5.0, 1.0))

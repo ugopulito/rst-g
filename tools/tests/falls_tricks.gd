@@ -44,15 +44,15 @@ func _run():
 	for i in 58: await physics_frame
 	await key(KEY_Q,false); await land(); print("salto rate: chute ",b.crashed); if b.crashed: await watch("salto rate")
 	# Hold the bar, let go, then counter-steer from a given time on (seconds): nothing else brings the bike back.
-	for c in [["leger, sans contre-braquer",.25,9.0,0.0],["garde a plat",.55,9.0,0.0],["ramene a temps",.55,.60,.33],["ramene trop tard",.55,1.35,.5],["ramene trop loin",.40,.50,.8]]:
-		toss(3.0,14); var t:=0; var held:=0; var top:=0.0; var end:=0.0
+	for c in [["direction seule",1.5,9.0,0.0],["leger, sans contre-braquer",.25,9.0,0.0],["garde a plat",.55,9.0,0.0],["ramene a temps",.55,.60,.33],["ramene trop tard",.55,1.35,.5],["ramene trop loin",.40,.50,.8]]:
+		toss(3.0,14); await key(KEY_SPACE,c[0]!="direction seule"); var t:=0; var held:=0; var top:=0.0; var end:=0.0
 		while not b.grounded and not b.crashed and t<500:
 			var s:=t/120.0; var want:=1 if s<c[1] else (-1 if s>=c[2] and s<c[2]+c[3] else 0)
 			if want!=held:
 				for k in [[KEY_A,1],[KEY_D,-1]]: var e:=InputEventKey.new(); e.physical_keycode=k[0]; e.pressed=want==k[1]; Input.parse_input_event(e)
 				held=want
 			end=b._whip; top=maxf(top,absf(end)); await physics_frame; t+=1
-		await key(KEY_A,false); await key(KEY_D,false); for i in 3: await physics_frame
+		await key(KEY_SPACE,false); await key(KEY_A,false); await key(KEY_D,false); for i in 3: await physics_frame
 		print("whip ",c[0],": max ",snappedf(rad_to_deg(top),1)," deg, a la reception ",snappedf(rad_to_deg(end),1),", vol ",snappedf(t/120.0,.01)," s, chute ",b.crashed,", message ",said); if b.crashed: b.remount(); await physics_frame
 	put(-15,-42,.8,16); var y:=b.rotation.y; await key(KEY_A,true); await key(KEY_SPACE,true); var mx:=0.0; var turn:=0.0; var last:=b.rotation.y
 	for i in 200: await physics_frame; mx=maxf(mx,absf(b._drift)); turn+=wrapf(b.rotation.y-last,-PI,PI); last=b.rotation.y

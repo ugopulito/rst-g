@@ -10,9 +10,9 @@ const WARM_VIEWS: Array[Vector3] = [
 	Vector3(52, 107, -90), Vector3(52, 107, 90), Vector3(-140, 14, 0), Vector3(-160, -150, 45), Vector3(140, 40, 180),
 ]
 const WARM_FRAMES := 3
-const HELP_KEYS := "ZQSD marcher ou conduire   Maj courir ou wheelie   S + Ctrl stoppie   A salto   Espace sauter ou freiner   E moto   C vue   F vol libre
+const HELP_KEYS := "ZQSD marcher ou conduire   Maj courir ou wheelie   S + Ctrl stoppie   en l'air : Espace + Q / D whip, A salto   Espace sauter ou freiner   E moto   C vue   F vol libre
 R course chronométrée   T changer l'heure   Tab garage   G qualité d'image   Échap souris   H masquer l'aide"
-const HELP_PAD := "Moto : RT gaz   LT frein   stick gauche tourner   bas wheelie, haut + LT stoppie   B déraper   X salto   Y monter ou descendre   LB vue
+const HELP_PAD := "Moto : RT gaz   LT frein   stick gauche tourner   bas wheelie, haut + LT stoppie   B déraper   en l'air : A + stick whip, X salto   Y monter ou descendre   LB vue
 À pied : stick gauche marcher   RB courir   A sauter   Croix : gauche course chronométrée, haut heure, bas qualité, droite vol libre   Back garage   Start masquer l'aide"
 
 var _frames := 0
