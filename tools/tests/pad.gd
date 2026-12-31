@@ -18,6 +18,13 @@ func _run():
 		print("gachette ",g,": 3 s -> ",snappedf(b.speed*3.6,1)," km/h, rapports ",gears,", regime max ",snappedf(top*120,1)," tr/min, volumes ",(s._pull+s._coast).map(func(q): return snappedf(db_to_linear(q.volume_db),.01)))
 	await axis(5,0.0); await axis(4,1.0); await wait(30); print("LT 0,25 s: ",snappedf(b.speed*3.6,1)," km/h"); await axis(4,0.0)
 	b.velocity=-b.global_basis.z*14; y=b.rotation.y; await axis(0,-.5); await wait(60); print("demi-stick gauche: ",snappedf(rad_to_deg(b.rotation.y-y),1)," deg"); await axis(0,0.0)
+	# Left stick: down with throttle = wheelie, up with the brake = stoppie, half way = lower.
+	for c in [["wheelie",5,1.0,8.0,1.0],["wheelie demi-stick",5,.65,8.0,1.0],["stick haut sans frein",4,-1.0,14.0,0.0],["stoppie",4,-1.0,14.0,1.0],["stoppie demi-stick",4,-.65,14.0,1.0],["stoppie tenu trop vite",4,-1.0,30.0,1.0]]:
+		b.place(Vector3(-15,0,-42),.8); b.collision_mask=0; b.velocity=-b.global_basis.z*c[3]; await axis(c[1],c[4]); await axis(1,c[2]); var up:=0.0; var nose:=0.0; var n:=0
+		while n<(330 if c[3]>20 else 150) and not b.crashed: await physics_frame; n+=1; up=maxf(up,b.wheelie); nose=maxf(nose,b.stoppie)
+		print(c[0],": avant ",snappedf(rad_to_deg(up),1)," deg, arriere ",snappedf(rad_to_deg(nose),1)," deg, vitesse ",snappedf(b.speed*3.6,1)," km/h, chute ",b.crashed)
+		await axis(1,0.0); await axis(c[1],0.0); await wait(40); print("   relache: ",snappedf(rad_to_deg(b.wheelie),1),"/",snappedf(rad_to_deg(b.stoppie),1)," deg")
+	b.place(Vector3(-15,0,-42),.8)
 	var was: int=m.graphics.level
 	for i in Graphics.LEVELS.size(): await press(12); print(m.toast.text,", echelle ",root.scaling_3d_scale,", touffes ",m.grass._tufts[1].visible_instance_count,"/",m.grass._tufts[1].instance_count)
 	print("qualite revenue: ",m.graphics.level==was)

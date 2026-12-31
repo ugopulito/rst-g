@@ -91,9 +91,13 @@ bike_hand_brake={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":32), Object(InputEventJoypadButton,"device":-1,"button_index":1)]
 }
-bike_lift={
-"deadzone": 0.5,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194325), Object(InputEventJoypadButton,"device":-1,"button_index":0)]
+bike_back={
+"deadzone": 0.3,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194325), Object(InputEventJoypadMotion,"device":-1,"axis":1,"axis_value":1.0)]
+}
+bike_forward={
+"deadzone": 0.3,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194326), Object(InputEventJoypadMotion,"device":-1,"axis":1,"axis_value":-1.0)]
 }
 bike_flip={
 "deadzone": 0.5,

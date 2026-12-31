@@ -23,12 +23,17 @@ const DROOP := 0.22
 const MAX_RISE := 10.0
 ## Wheelie: lift in rad/s2 per m/s2 of thrust.
 const THRUST_LIFT := 1.55
-## Angle the rider holds with the lift key, with and without throttle (radians).
+## Angle the rider holds with the weight fully back, with and without throttle (radians).
 const BALANCE := 0.80
 const HOP := 0.42
 ## Held for long, the balance drifts back (rad/s) until the bike loops over.
 const CREEP := 0.07
 const LOOP_OUT := 1.22
+## Stoppie: angle held on the front brake with the weight fully forward, how fast it
+## grows when held (rad/s), and the angle that sends the rider over the bar.
+const NOSE_STAND := 0.60
+const NOSE_CREEP := 0.60
+const NOSE_OVER := 1.10
 ## Falls: speed lost against an obstacle and landing speed (m/s), then landing
 ## angles off the ground, nose down, nose up and sideways (radians).
 const CRASH_HIT := 8.5
@@ -91,6 +96,10 @@ var _pitch_rate := 0.0
 ## Angle of the bike above the ground, turning around the rear axle.
 var wheelie := 0.0
 var _wheelie_rate := 0.0
+## Angle of the bike on its front wheel, in radians.
+var stoppie := 0.0
+var _stoppie_rate := 0.0
+var _nosed := 0.0
 var _thrust := 0.0
 var _held := 0.0
 ## Sideways throw of the bike in the air, and the turns made since take-off.
@@ -119,7 +128,7 @@ var _shake := 0.0
 var _last_sag := 0.0
 ## Read by the rider's animation: pitch, vertical speed, acceleration, jolts.
 var pitch: float:
-	get: return _pitch + wheelie
+	get: return _pitch + wheelie - stoppie
 var rise: float:
 	get: return _rise
 var push: float:
@@ -246,7 +255,8 @@ func _physics_process(delta: float) -> void:
 		gas = Input.get_axis("bike_brake", "bike_gas")
 		turn = Input.get_axis("bike_right", "bike_left")
 		hand_brake = Input.is_action_pressed("bike_hand_brake")
-	var lift := rider != null and Input.is_action_pressed("bike_lift")
+	# Weight of the rider: 1 all the way back, -1 over the front.
+	var weight := Input.get_axis("bike_forward", "bike_back") if rider else 0.0
 	# A key is all or nothing: the throttle opens in a third of a second.
 	_throttle = move_toward(_throttle, maxf(gas, 0.0), delta * (3.2 if gas > 0.0 else 12.0))
 	_thrust = 0.0
@@ -293,7 +303,7 @@ func _physics_process(delta: float) -> void:
 			speed = move_toward(speed, 0.0, 14.0 * delta)
 			slip = 1.0
 		# The front wheel steers less and less as it leaves the ground.
-		rate *= lerpf(1.0, 0.45, smoothstep(0.05, 0.5, wheelie))
+		rate *= lerpf(1.0, 0.45, smoothstep(0.05, 0.5, wheelie + stoppie))
 		var spin := maxf(gas, 0.0) * (1.0 - clampf(speed / 9.0, 0.0, 1.0)) * lerpf(0.5, 1.0, softness)
 		slip = lerpf(slip, clampf(maxf(spin, absf(drift) / 5.0) + 0.35 * softness * maxf(gas, 0.0) + (0.5 if hand_brake and speed > 2.0 else 0.0), 0.0, 1.0), minf(delta * 8.0, 1.0))
 	else:
@@ -303,9 +313,11 @@ func _physics_process(delta: float) -> void:
 	flat = forward * speed + side * drift
 	rotation.y += rate * delta
 	velocity = Vector3(flat.x, velocity.y, flat.z)
-	_ride_ground(gas, lift, delta)
+	_ride_ground(gas, weight, delta)
 	if not crashed:
-		_lift_front(gas, lift, hand_brake, delta)
+		_lift_front(gas, weight, hand_brake, delta)
+	if not crashed:
+		_lift_rear(gas, weight, delta)
 	if crashed:
 		return
 	var entry := Vector3(velocity.x, 0, velocity.z)
@@ -335,7 +347,7 @@ func _physics_process(delta: float) -> void:
 
 ## Vertical motion: the wheels follow the ground until it falls away faster than
 ## gravity pulls, then the bike flies.
-func _ride_ground(gas: float, lift: bool, delta: float) -> void:
+func _ride_ground(gas: float, weight: float, delta: float) -> void:
 	var f := -global_basis.z
 	var next := global_position + velocity * delta
 	var hf := _height(next.x + f.x * front_axle, next.z + f.z * front_axle)
@@ -370,10 +382,12 @@ func _ride_ground(gas: float, lift: bool, delta: float) -> void:
 		if gap > DROOP and grounded:
 			grounded = false
 			_spun = 0.0
-			_pitch += wheelie
-			_pitch_rate += _wheelie_rate
+			_pitch += wheelie - stoppie
+			_pitch_rate += _wheelie_rate - _stoppie_rate
 			wheelie = 0.0
 			_wheelie_rate = 0.0
+			stoppie = 0.0
+			_stoppie_rate = 0.0
 		_rise -= GRAVITY * delta
 		velocity.y = _rise
 	if grounded:
@@ -388,7 +402,8 @@ func _ride_ground(gas: float, lift: bool, delta: float) -> void:
 		else:
 			# Straight jumps only: a whip or a flip has to be saved by the rider.
 			var follow := 0.0 if _flipped else 1.0 - smoothstep(0.2, 0.6, absf(_whip))
-			_pitch_rate = lerpf(_pitch_rate, wrapf(arc - _pitch, -PI, PI) * 2.4 * follow + gas * 0.55 + (1.1 if lift else 0.0), minf(delta * 4.5, 1.0))
+			follow *= 1.0 - 0.5 * absf(weight)
+			_pitch_rate = lerpf(_pitch_rate, wrapf(arc - _pitch, -PI, PI) * 2.4 * follow + gas * 0.55 + weight * 1.1, minf(delta * 4.5, 1.0))
 		_spun += _pitch_rate * delta
 	_pitch = _pitch + _pitch_rate * delta
 	if grounded:
@@ -477,6 +492,7 @@ func _tumble(delta: float) -> void:
 	rotation.y += _yaw_spin * delta * minf(slide.length() / 5.0, 1.0)
 	move_and_slide()
 	wheelie = lerpf(wheelie, 0.0, minf(delta * 2.5, 1.0))
+	stoppie = lerpf(stoppie, 0.0, minf(delta * 2.5, 1.0))
 	_whip = lerpf(_whip, 0.0, minf(delta * 5.0, 1.0))
 	lean = lerpf(lean, _fall_side * 1.40, minf(delta * 5.5, 1.0))
 	_sag = _sag.lerp(Vector2.ONE * 0.05, minf(delta * 6.0, 1.0))
@@ -507,6 +523,9 @@ func place(p: Vector3, yaw: float) -> void:
 	_pitch_rate = 0.0
 	wheelie = 0.0
 	_wheelie_rate = 0.0
+	stoppie = 0.0
+	_stoppie_rate = 0.0
+	_nosed = 0.0
 	_rise = 0.0
 	_sag = Vector2.ZERO
 	_sag_speed = Vector2.ZERO
@@ -515,15 +534,15 @@ func place(p: Vector3, yaw: float) -> void:
 	_last_yaw = rotation.y
 
 ## Thrust lifts the front wheel, weight brings it back.
-func _lift_front(gas: float, lift: bool, hand_brake: bool, delta: float) -> void:
+func _lift_front(gas: float, weight: float, hand_brake: bool, delta: float) -> void:
 	if not grounded:
 		return
 	var turn: float = -spec.front * cos(minf(wheelie * 1.25, 1.5))
-	if lift and speed > 1.5 and not hand_brake and gas >= 0.0:
+	if weight > 0.0 and speed > 1.5 and not hand_brake and gas >= 0.0:
 		# The rider pulls on the bar, then balances with the throttle.
 		_held = _held + delta if gas > 0.0 and wheelie > 0.6 else maxf(_held - delta * 3.0, 0.0)
 		var goal := BALANCE + CREEP * maxf(_held - 1.5, 0.0) if gas > 0.0 else HOP
-		turn = (goal - wheelie) * 11.0 - _wheelie_rate * 5.5
+		turn = (goal * weight - wheelie) * 11.0 - _wheelie_rate * 5.5
 	else:
 		_held = 0.0
 		# Without pulling, the rider eases off before going over backwards.
@@ -543,6 +562,32 @@ func _lift_front(gas: float, lift: bool, hand_brake: bool, delta: float) -> void
 			_shake = maxf(_shake, clampf(-_wheelie_rate / 7.0, 0.0, 0.7))
 		wheelie = 0.0
 		_wheelie_rate = 0.0
+
+
+## Front brake and weight forward lift the rear wheel.
+func _lift_rear(gas: float, weight: float, delta: float) -> void:
+	if not grounded:
+		return
+	var push := minf(gas, 0.0) * minf(weight, 0.0)
+	if push > 0.0 and speed > 2.0 and wheelie <= 0.0:
+		_nosed = _nosed + delta if stoppie > 0.4 else 0.0
+		# Loose ground gives the front tyre less to push against.
+		var goal := (NOSE_STAND + NOSE_CREEP * maxf(_nosed - 0.4, 0.0)) * push * lerpf(1.0, 0.5, softness)
+		_stoppie_rate += ((goal - stoppie) * 26.0 - _stoppie_rate * 8.0) * delta
+	else:
+		_nosed = 0.0
+		_stoppie_rate -= 9.0 * delta
+	stoppie += _stoppie_rate * delta
+	if stoppie > NOSE_OVER and rider:
+		_stoppie_rate = 0.0
+		crash(velocity * 0.85 + Vector3.UP * 2.2, 5.0)
+	elif stoppie <= 0.0:
+		if _stoppie_rate < -0.8:
+			# The rear drops back onto its suspension.
+			_sag_speed.y += _stoppie_rate * 0.9
+			_shake = maxf(_shake, clampf(-_stoppie_rate / 7.0, 0.0, 0.7))
+		stoppie = 0.0
+		_stoppie_rate = 0.0
 
 
 ## Front (x) and rear (y) travel, pushed by bumps, throttle and brakes.
@@ -570,6 +615,10 @@ func update_view(delta: float) -> void:
 	var axle := Vector3(0, wheel_radius, rear_axle)
 	model.rotation.x += wheelie
 	model.position = Vector3(0, (_sag.x + _sag.y) * 0.5, 0) + axle - Basis(Vector3.RIGHT, wheelie) * axle
+	# A stoppie turns around the front one.
+	var nose := Vector3(0, wheel_radius, -front_axle)
+	model.rotation.x -= stoppie
+	model.position += nose - Basis(Vector3.RIGHT, -stoppie) * nose
 	if not grounded or crashed:
 		# In the air it turns around its middle; on its side it rests on bar and peg.
 		var middle := Vector3(0, 0.55, 0) * float(not grounded)
@@ -672,7 +721,7 @@ func _print_wheels(front: Vector2, rear: Vector2) -> void:
 	for k in 2:
 		if _contacts[k] == Vector2.INF:
 			_contacts[k] = now[k]
-		elif k == 0 and wheelie > 0.04:
+		elif (wheelie if k == 0 else stoppie) > 0.04:
 			_contacts[k] = now[k]
 		elif _contacts[k].distance_squared_to(now[k]) > 0.0016:
 			tracks.roll(_contacts[k], now[k], TYRE, bite if k == 1 else bite * 0.4)

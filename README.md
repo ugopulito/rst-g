@@ -23,7 +23,7 @@ Mesures et captures : `tools/bench.gd`, lancé avec le Godot Windows sur cette c
 | Marcher / courir | ZQSD (touches physiques) / Maj |
 | Sauter | Espace |
 | Monter sur la moto / en descendre | E (à moins de 3 m / presque à l'arrêt) |
-| Conduire | Z gaz, S frein puis marche arrière, Q / D tourner, Espace frein fort, Maj lever la roue avant (tenue avec les gaz) |
+| Conduire | Z gaz, S frein puis marche arrière, Q / D tourner, Espace frein fort, Maj wheelie (tenu avec les gaz), S + Ctrl stoppie |
 | En l'air | Q / D whip (contre-braquer pour le ramener : à plat à la réception, c'est la chute), A salto arrière, S + A salto avant |
 | Déraper | Espace en virage ; Z + Espace + Q / D à l'arrêt : rond sur place |
 | Après une chute | E, ou attendre 3,6 s |
@@ -39,7 +39,7 @@ Manette (libellés Xbox) :
 
 | Action | Entrée |
 |---|---|
-| Moto | RT gaz, LT frein, stick gauche tourner, A lever la roue avant, B déraper, X salto (avec LT : avant) |
+| Moto | RT gaz, LT frein, stick gauche tourner, vers le bas wheelie (avec RT), vers le haut stoppie (avec LT), B déraper, X salto (avec LT : avant) |
 | À pied | stick gauche marcher, RB courir, A sauter ; en vol libre A monter, B descendre |
 | Regard / vue | stick droit / LB |
 | Monter, descendre, se relever | Y |
