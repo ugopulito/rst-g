@@ -10,6 +10,8 @@ func steer():
 		u+=.02
 		if u>=1.0: u=0.0; k+=1
 	var d:=WorldData.loop_at(k,u,c)-p; var off:=wrapf(atan2(-d.x,-d.y)-b.rotation.y,-PI,PI)
+	# In the air it holds the bike straight, as a rider would.
+	if not b.grounded: off=-(b._whip*1.5+b._whip_rate*.3+b.lean*.5)
 	Input.action_press("bike_left",clampf(off*2.2,0,1)); Input.action_press("bike_right",clampf(-off*2.2,0,1))
 	var want:=lerpf(top,7.0,clampf(absf(off)*1.6,0,1))
 	Input.action_press("bike_gas",clampf((want-b.speed)*.5,0,1)); Input.action_press("bike_brake",clampf((b.speed-want-2)*.3,0,1))
