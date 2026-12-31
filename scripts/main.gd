@@ -1,14 +1,12 @@
 extends Node3D
 ## Loads the baked world, wires the systems together and drives the HUD.
 
-const DATA: WorldData = preload("res://assets/generated/world.res")
+## Map in use: it follows the circuit chosen in the garage.
+var map := "savane"
+var DATA: WorldData
 
-## Views drawn behind the black cover, so shaders compile before the ride starts:
-## x, z, yaw in degrees, a few frames each.
-const WARM_VIEWS: Array[Vector3] = [
-	Vector3(0, 14, 60), Vector3(-10, 6, 100), Vector3(-15, -20, 45), Vector3(-15, -20, 200), Vector3(-45, -5, 60),
-	Vector3(52, 107, -90), Vector3(52, 107, 90), Vector3(-140, 14, 0), Vector3(-160, -150, 45), Vector3(140, 40, 180),
-]
+## Frames given to each of the map's views behind the black cover, so shaders compile
+## before the ride starts.
 const WARM_FRAMES := 3
 const HELP_KEYS := "ZQSD marcher ou conduire   Maj courir ou wheelie   S + Ctrl stoppie   en l'air : Espace + Q / D whip, A salto   Espace sauter ou freiner   E moto   C vue   F vol libre
 R course chronométrée   T changer l'heure   Tab garage   G qualité d'image   Échap souris   H masquer l'aide"
@@ -42,19 +40,30 @@ var _circuit := 0
 
 
 func _ready() -> void:
+	garage.restore()
+	map = WorldData.map_of(garage.choice.circuit)
+	var place: Dictionary = WorldData.MAPS[map]
+	DATA = load(place.dir + "world.res")
+	moto.position = Vector3(place.bike.x, 0, place.bike.y)
+	moto.rotation.y = deg_to_rad(place.bike.z)
+	player.position = Vector3(place.walker.x, 0, place.walker.y)
+	player.rotation.y = deg_to_rad(place.walker.z)
+	daylight.hour = place.hour
+	graphics.reach = place.reach
+	daylight.turn = place.turn
+	daylight.haze = place.haze
 	var height_tex := ImageTexture.create_from_image(DATA.height)
 	var mask_tex := ImageTexture.create_from_image(DATA.mask)
 	var mud_tex := ImageTexture.create_from_image(DATA.mud)
 	var terrain: Terrain = $Terrain
-	terrain.build(DATA, height_tex, mask_tex, mud_tex)
-	($Scatter as Scatter).build(DATA)
-	grass.build(DATA, height_tex, mask_tex, mud_tex)
+	terrain.build(DATA, height_tex, mask_tex, mud_tex, map)
+	($Scatter as Scatter).build(DATA, map)
+	grass.build(DATA, height_tex, mask_tex, mud_tex, map)
 	tracks.build(DATA, terrain.material, grass.materials)
 	water.build(DATA, height_tex)
-	fire.build(DATA)
+	fire.build(DATA, place.camp)
 	trial.build(DATA, moto)
 	trial.told.connect(_say)
-	garage.restore()
 	garage.changed.connect(_on_choice)
 	garage.closed.connect(_leave_garage)
 	trial.choose(garage.choice.circuit, garage.choice.bike)
@@ -96,7 +105,8 @@ func _warm_up() -> void:
 		_scout.make_current()
 	var k := _frames / WARM_FRAMES
 	_frames += 1
-	if k >= WARM_VIEWS.size():
+	var views: Array = WorldData.MAPS[map].views
+	if k >= views.size():
 		trial.stop()
 		_scout.queue_free()
 		_scout = null
@@ -105,7 +115,7 @@ func _warm_up() -> void:
 		return
 	moto.warm_up()
 	trial.warm_up()
-	var v := WARM_VIEWS[k]
+	var v: Vector3 = views[k]
 	_scout.global_position = Vector3(v.x, DATA.height_at(v.x, v.y) + 2.0, v.y)
 	_scout.rotation_degrees = Vector3(0, v.z, 0)
 
@@ -166,13 +176,23 @@ func _leave_garage() -> void:
 	moto.set_physics_process(true)
 	player.camera.make_current()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if WorldData.map_of(garage.choice.circuit) != map:
+		# Another map: load everything again behind the cover.
+		cover.modulate.a = 1.0
+		_reload.call_deferred()
+		return
 	# Another circuit starts elsewhere on the map.
 	if garage.choice.circuit != _circuit:
 		_restart()
 
 
+func _reload() -> void:
+	await RenderingServer.frame_post_draw
+	get_tree().reload_current_scene()
+
+
 func _on_choice(id: String) -> void:
-	if id == "circuit" or id == "bike":
+	if (id == "circuit" or id == "bike") and WorldData.map_of(garage.choice.circuit) == map:
 		trial.choose(garage.choice.circuit, garage.choice.bike)
 	if id == "bike":
 		moto.equip(garage.choice.bike)

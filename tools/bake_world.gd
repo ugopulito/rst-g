@@ -97,6 +97,8 @@ func _trace_loop() -> void:
 	loop_run.resize(SIZE * SIZE)
 	loop_id.resize(SIZE * SIZE)
 	for c in WorldData.CIRCUITS.size():
+		if WorldData.map_of(c) != "savane":
+			continue
 		var gates: Array = WorldData.CIRCUITS[c].gates
 		var n := gates.size()
 		var last: Vector2 = gates[0]

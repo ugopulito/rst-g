@@ -10,7 +10,9 @@ var _sound := AudioStreamPlayer3D.new()
 var _heat := 0.0
 
 
-func build(data: WorldData) -> void:
+func build(data: WorldData, at: Vector2) -> void:
+	position.x = at.x
+	position.z = at.y
 	position.y = data.height_at(position.x, position.z)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3

@@ -1,6 +1,6 @@
 # Savane
 
-Savane africaine explorable à pied, vue à la première personne. Godot 4.7 (GDScript, renderer Forward+).
+Savane africaine et canyon de grès rouge (Canyon de Chelly, Arizona), à explorer à pied ou à moto. Godot 4.7 (GDScript, renderer Forward+).
 Référence visuelle : « AFRICAN SAVANNA - Procedural Environment », Sylvain Lebeau (galerie Poly Haven).
 
 ## Lancer
@@ -51,6 +51,8 @@ Manette (libellés Xbox) :
 - `scenes/main.tscn` : scène principale (environnement, soleil, terrain, décor, herbe, joueur, HUD).
 - `scripts/` : `terrain.gd` (relief et collision), `scatter.gd` (arbres, buissons, rochers), `grass_field.gd` (herbe autour de la caméra), `daylight.gd` (cycle jour/nuit, 24 min réelles par jour, réglable sur le nœud `Sun`), `waterhole.gd` (mare et reflets), `campfire.gd` (feu, allumé la nuit), `soundscape.gd` (ambiance et pas), `player.gd`, `ground_deform.gd` (ornières : carte de 5 cm par point autour de la caméra, conservée pour la partie), `motorcycle.gd` (conduite, sauts, glisse, caméras ; scène `scenes/motorcycle.tscn`), `ride_sound.gd` (régime, boîte 5 rapports, bruits de la moto), `graphics.gd` (niveaux de qualité, `LEVELS`), `time_trial.gd` (course : portes, chrono, fantôme ; un record par circuit et par moto dans `user://`), `minimap.gd` (portion de piste autour de la moto seulement), `garage.gd` (menu de choix), `bikes.gd` (caractère de chaque moto, `LIST`), `pad.gd` (manette utilisée, vibrations), `rider.gd` (postures du pilote : assis, debout, virage jambe sortie, réception, pied à terre), `gear.gd` (couleurs de la moto et du pilote), `world_data.gd` (format des données générées).
 - `shaders/` : terrain, herbe, feuillage, objets, ciel ; `lod.gdshaderinc` gère les niveaux de détail.
+- Deux cartes (`MAPS` dans `world_data.gd`) : la carte chargée suit le circuit choisi au garage ; changer de carte recharge la scène.
+- `shaders/sandstone.gdshaderinc` : grès stratifié, commun aux falaises (`cliff.gdshader`) et aux pentes du sol (`terrain_canyon.gdshader`).
 - `assets/generated/` : monde et végétation produits par `tools/bake_world.gd`. Ne pas éditer à la main.
 
 ## Outils
@@ -62,6 +64,8 @@ godot --headless --audio-driver Dummy --path . -s tools/build_ride_sounds.gd  # 
 godot --headless --audio-driver Dummy --path . -s tools/build_earth_sounds.gd # bruits de la terre (roulement, glisse), calculés
 godot --headless --path . --import                          # importe les assets
 godot --headless --path . -s tools/bake_world.gd            # régénère le monde (10 s)
+python3 tools/bake_canyon.py <dem.tif> <dossier>             # canyon, étape 1 (30 s) : relief, falaises, emplacements
+godot --headless --path . -s tools/bake_canyon.gd -- <dossier> # canyon, étape 2 : fichiers du jeu et arbres
 blender --background --python tools/build_bike.py -- assets/vehicles/enduro.glb    # modélise la moto
 blender --background --python tools/build_rider.py -- assets/characters/rider.glb  # modélise le pilote et son squelette
 blender --background --python tools/fit_twin.py -- <source.glb> assets/vehicles/local/twin.glb  # prépare l'Africa Twin (voir Crédits)
@@ -90,7 +94,7 @@ Performances, avec affichage (Godot Windows, jamais depuis WSL) : `-s tools/test
 
 - Touches et boutons : actions de `project.godot` (`[input]`), jamais de touche lue en dur.
 - Un maillage qui suit la caméra appelle `RenderingServer.instance_teleport()` à chaque saut, sinon FSR 2 laisse des traînées.
-- Quatre circuits tout-terrain de 700 à 1360 m (`CIRCUITS` dans `world_data.gd`), tous creusés dans la même carte : relancer `bake_world.gd` après une modification ; `WorldData.mud` donne la mollesse du sol, lue par le rendu, les ornières et la conduite.
+- Quatre circuits de 700 à 1360 m dans la savane, deux de 620 et 1990 m dans le canyon (`CIRCUITS` dans `world_data.gd`), creusés dans leur carte : relancer `bake_world.gd` ou `bake_canyon` après une modification ; `WorldData.mud` donne la mollesse du sol, lue par le rendu, les ornières et la conduite.
 - Le terrain est sur la couche de collision 2 : la moto lit la carte de hauteur et ne heurte que la couche 1 (arbres, rochers).
 - Carte de 1024 m, 1 échantillon par mètre, centrée sur l'origine ; joueur limité à ±488 m.
 - Un `MultiMesh` = une allocation GPU : garder de grandes tuiles, sinon le chargement explose.
@@ -98,5 +102,7 @@ Performances, avec affichage (Godot Windows, jamais depuis WSL) : `-s tools/test
 - Modèles scannés : toujours simplifiés via `MODELS` dans `bake_world.gd` (60 à 110 k triangles à l'origine).
 
 ## Crédits
+
+Relief du canyon : USGS 3DEP, modèle à 1 m, tuile `USGS_1M_12_x64y400_AZ_NavajoNation_D22` (domaine public, 285 Mo, hors du dépôt). Référence visuelle du canyon : [scène de Seunghee Seo](https://www.artstation.com/artwork/68Zdxn).
 
 Modèles et textures : [Poly Haven](https://polyhaven.com), licence CC0. Sons : [OpenGameArt](https://opengameart.org), licence CC0 (Thimras, PagDev, Wolfgang_). Moto : [Freesound](https://freesound.org), licence CC0 (Singular_Estudio, kyles et autres, voir le manifeste). Moto et pilote : modélisés par le projet. Liste dans `assets/manifest.json`. Africa Twin : « [2023 Honda CRF1100L Africa Twin](https://sketchfab.com/3d-models/2023-honda-crf1100l-africa-twin-9486b2638448488ea7e86a753aec0b80) » de VTX_car, CC BY-NC-SA (pas d'usage commercial), provenance incertaine : le fichier reste hors du dépôt, dans `assets/vehicles/local/`, et la moto n'apparaît au garage que s'il est présent. Acacias, buissons, herbe et termitières : générés par le projet.

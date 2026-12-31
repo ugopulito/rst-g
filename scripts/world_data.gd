@@ -8,8 +8,23 @@ const SIZE := 1024
 const ORIGIN := -511.5
 ## Floats stored per scattered item: x, y, z, yaw, scale, tilt x, tilt z, variant.
 const STRIDE := 8
+## Maps: folder, bike and walker at the start (x, z, yaw in degrees), campfire, hour,
+## reach of the sun shadows relative to the picture quality, turn of the sun (degrees)
+## and share of the usual haze.
+const MAPS := {
+	"savane": {"dir": "res://assets/generated/", "bike": Vector3(-3.6, 12.6, 110), "walker": Vector3(0, 14, 60), "camp": Vector2(-5.5, 19), "hour": 16.8, "reach": 1.0, "turn": 0.0, "haze": 1.0,
+		"views": [
+			Vector3(0, 14, 60), Vector3(-10, 6, 100), Vector3(-15, -20, 45), Vector3(-15, -20, 200), Vector3(-45, -5, 60),
+			Vector3(52, 107, -90), Vector3(52, 107, 90), Vector3(-140, 14, 0), Vector3(-160, -150, 45), Vector3(140, 40, 180),
+		]},
+	"canyon": {"dir": "res://assets/generated/canyon/", "bike": Vector3(-216, -40, -40), "walker": Vector3(-219, -37, -58), "camp": Vector2(-224, -45), "hour": 17.3, "reach": 5.0, "turn": 135.0, "haze": 0.6,
+		"views": [
+			Vector3(-219, -37, -58), Vector3(-219, -37, 60), Vector3(-219, -37, 180), Vector3(-150, -200, -60), Vector3(-240, -80, 45),
+			Vector3(100, -400, 90), Vector3(20, 60, -130), Vector3(130, 180, 60), Vector3(-430, -220, -90), Vector3(-100, -60, -20),
+		]},
+}
 ## Closed circuits, gates in riding order; the start line is on the first point. All
-## of them are dug into the same map: bake the world again after a change.
+## of a map are dug into it: bake that map again after a change. No map: savane.
 const CIRCUITS: Array[Dictionary] = [
 	{"name": "Boucle de la mare", "gates": [
 		Vector2(2, -12), Vector2(50, -40), Vector2(108, -26), Vector2(152, 22), Vector2(128, 78), Vector2(74, 92),
@@ -29,6 +44,17 @@ const CIRCUITS: Array[Dictionary] = [
 		Vector2(-120, 205), Vector2(-40, 215), Vector2(20, 190), Vector2(85, 200), Vector2(140, 235), Vector2(150, 300),
 		Vector2(110, 350), Vector2(40, 350), Vector2(-20, 310), Vector2(-90, 320), Vector2(-140, 370), Vector2(-215, 390),
 		Vector2(-300, 370), Vector2(-370, 320), Vector2(-390, 240), Vector2(-345, 180), Vector2(-270, 195), Vector2(-200, 235),
+	]},
+	{"name": "Canyon : Spider Rock", "map": "canyon", "gates": [
+		Vector2(-212, -55), Vector2(-224, -125), Vector2(-175, -205), Vector2(-105, -262), Vector2(-25, -345), Vector2(60, -402),
+		Vector2(140, -424), Vector2(184, -404), Vector2(150, -372), Vector2(80, -338), Vector2(10, -288), Vector2(-62, -238),
+		Vector2(-140, -178), Vector2(-152, -110), Vector2(-122, -48), Vector2(-62, 2), Vector2(10, 46), Vector2(72, 82),
+		Vector2(118, 134), Vector2(146, 186), Vector2(104, 212), Vector2(56, 190), Vector2(10, 138), Vector2(-50, 98),
+		Vector2(-120, 66), Vector2(-176, 14),
+	]},
+	{"name": "Canyon : le méandre", "map": "canyon", "gates": [
+		Vector2(-300, -178), Vector2(-370, -192), Vector2(-436, -200), Vector2(-468, -245), Vector2(-440, -318), Vector2(-372, -345),
+		Vector2(-300, -328), Vector2(-252, -286), Vector2(-262, -222),
 	]},
 ]
 
@@ -51,6 +77,10 @@ func height_at(x: float, z: float) -> float:
 	var a := lerpf(height.get_pixel(ix, iz).r, height.get_pixel(ix + 1, iz).r, fx - ix)
 	var b := lerpf(height.get_pixel(ix, iz + 1).r, height.get_pixel(ix + 1, iz + 1).r, fx - ix)
 	return lerpf(a, b, fz - iz)
+
+
+static func map_of(c: int) -> String:
+	return CIRCUITS[c].get("map", "savane")
 
 
 ## Point of circuit c, t from 0 to 1 between control points k and k + 1.

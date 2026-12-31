@@ -25,6 +25,10 @@ const KEYS := [
 	{"h": 19.11, "el": 12.0, "az": -50.0, "energy": 0.0, "sun": Color(0.62, 0.74, 1.0), "zenith": Color(0.09, 0.12, 0.26), "horizon": Color(0.46, 0.27, 0.27), "glow": Color(0.2, 0.15, 0.18), "fog": Color(0.26, 0.20, 0.25), "haze": 0.0014, "ambient": 1.1, "night": 0.4},
 	{"h": 20.4, "el": 24.0, "az": -30.0, "energy": 0.8, "sun": Color(0.62, 0.74, 1.0), "zenith": Color(0.085, 0.125, 0.25), "horizon": Color(0.20, 0.25, 0.37), "glow": Color(0.10, 0.13, 0.20), "fog": Color(0.14, 0.18, 0.28), "haze": 0.0011, "ambient": 1.5, "night": 1.0},
 ]
+
+## Set for each map: where the sun runs, in degrees, and share of the haze.
+var turn := 0.0
+var haze := 1.0
 ## The sky is re-lit at this interval (s): its reflection map is costly to update.
 const SKY_STEP := 0.4
 
@@ -68,7 +72,7 @@ func apply(with_sky := true) -> void:
 	var b: Dictionary = KEYS[(i + 1) % KEYS.size()]
 	var end: float = b.h if b.h > a.h else b.h + 24.0
 	var t: float = (h - a.h) / (end - a.h)
-	rotation_degrees = Vector3(-lerpf(a.el, b.el, t), lerpf(a.az, b.az, t), 0)
+	rotation_degrees = Vector3(-lerpf(a.el, b.el, t), lerpf(a.az, b.az, t) + turn, 0)
 	light_color = (a.sun as Color).lerp(b.sun, t)
 	light_energy = lerpf(a.energy, b.energy, t)
 	night = lerpf(a.night, b.night, t)
@@ -88,4 +92,4 @@ func apply(with_sky := true) -> void:
 	# Contrast crushes dark scenes, and colours fade in moonlight.
 	env.adjustment_contrast = lerpf(1.12, 1.0, night)
 	env.adjustment_saturation = lerpf(0.95, 0.72, night)
-	env.fog_density = lerpf(a.haze, b.haze, t)
+	env.fog_density = lerpf(a.haze, b.haze, t) * haze

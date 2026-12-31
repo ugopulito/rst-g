@@ -10,7 +10,20 @@ const MIDDLE_RANGE := 300.0
 @export var outer_mesh: Mesh
 
 
-func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex: Texture2D) -> void:
+func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex: Texture2D, map := "savane") -> void:
+	# The scene keeps its materials between two maps: work on a copy.
+	material = material.duplicate()
+	var outer: Array[Mesh] = [outer_mesh]
+	if map == "canyon":
+		var dir: String = WorldData.MAPS[map].dir
+		material.shader = preload("res://shaders/terrain_canyon.gdshader")
+		_stone(material)
+		var soil := "res://assets/textures/red_dirt_mud_01/red_dirt_mud_01_%s.jpg"
+		for k: String in ["diff", "nor", "arm"]:
+			material.set_shader_parameter("soil_" + k, load(soil % k))
+		tint(material)
+		outer = [load(dir + "far_0.res"), load(dir + "far_1.res")]
+		_cliffs(dir)
 	material.set_shader_parameter("height_map", height_tex)
 	material.set_shader_parameter("mask_map", mask_tex)
 	material.set_shader_parameter("mud_map", mud_tex)
@@ -25,12 +38,14 @@ func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex:
 			_add_chunk(fine, pos, bounds, 0.0, NEAR_RANGE)
 			_add_chunk(middle, pos, bounds, NEAR_RANGE, MIDDLE_RANGE)
 			_add_chunk(coarse, pos, bounds, MIDDLE_RANGE, 0.0)
-	var outer := MeshInstance3D.new()
-	outer.mesh = outer_mesh
-	outer.material_override = material.duplicate()
-	(outer.material_override as ShaderMaterial).set_shader_parameter("outer", true)
-	outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(outer)
+	var away: ShaderMaterial = material.duplicate()
+	away.set_shader_parameter("outer", true)
+	for mesh in outer:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = away
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
 
 	var shape := HeightMapShape3D.new()
 	shape.map_width = WorldData.SIZE
@@ -43,6 +58,39 @@ func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex:
 	# Own layer: the motorcycle reads the height map and only collides with props.
 	body.collision_layer = 2
 	add_child(body)
+
+
+## Paler, greyer grass of the high desert.
+static func tint(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("tint_gold", Vector3(0.47, 0.37, 0.22))
+	m.set_shader_parameter("tint_rust", Vector3(0.36, 0.27, 0.17))
+	m.set_shader_parameter("tint_olive", Vector3(0.25, 0.26, 0.15))
+
+
+func _stone(m: ShaderMaterial) -> void:
+	for k: String in ["diff", "nor"]:
+		m.set_shader_parameter("rock_" + k, load("res://assets/textures/cliff_side/cliff_side_%s.jpg" % k))
+		m.set_shader_parameter("slab_" + k, load("res://assets/textures/rock_face/rock_face_%s.jpg" % k))
+
+
+## Walls with real ledges and cracks, in front of the height map.
+func _cliffs(dir: String) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/cliff.gdshader")
+	mat.set_shader_parameter("macro_noise", material.get_shader_parameter("macro_noise"))
+	_stone(mat)
+	var k := 0
+	while ResourceLoader.exists(dir + "cliff_%d.res" % k):
+		var mi := MeshInstance3D.new()
+		mi.mesh = load(dir + "cliff_%d.res" % k)
+		mi.material_override = mat
+		add_child(mi)
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		shape.shape = mi.mesh.create_trimesh_shape()
+		body.add_child(shape)
+		add_child(body)
+		k += 1
 
 
 func _add_chunk(mesh: Mesh, pos: Vector3, bounds: Vector2, begin: float, end: float) -> void:

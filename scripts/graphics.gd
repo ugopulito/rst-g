@@ -16,6 +16,8 @@ const LEVELS: Array[Dictionary] = [
 @export var grass: GrassField
 @export var water: Waterhole
 var level := 1
+## Reach of the sun shadows on this map, relative to LEVELS.
+var reach := 1.0
 
 
 ## Call once the grass is built.
@@ -47,7 +49,11 @@ func apply() -> void:
 	view.msaa_3d = q.msaa
 	RenderingServer.directional_shadow_atlas_set_size(q.shadow, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(q.soft)
-	sun.directional_shadow_max_distance = q.reach
+	sun.directional_shadow_max_distance = q.reach * reach
+	# Long shadows of the walls: keep the first cascades close to the rider.
+	sun.directional_shadow_split_1 = 0.08 if reach < 2.0 else 0.035
+	sun.directional_shadow_split_2 = 0.2 if reach < 2.0 else 0.12
+	sun.directional_shadow_split_3 = 0.45 if reach < 2.0 else 0.38
 	# Without the depth pre-pass Godot skips SSAO but still applies it, as pure black.
 	ProjectSettings.set_setting("rendering/driver/depth_prepass/enable", q.ssao)
 	world.environment.ssao_enabled = q.ssao

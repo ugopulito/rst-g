@@ -12,7 +12,10 @@ const PROP: Shader = preload("res://shaders/prop.gdshader")
 var _materials := {}
 
 
-func build(data: WorldData) -> void:
+func build(data: WorldData, map := "savane") -> void:
+	if map == "canyon":
+		_build_canyon(data, WorldData.MAPS[map].dir)
+		return
 	var bark := _prop("res://assets/textures/bark_willow_02/bark_willow_02_%s.jpg", {"tint": Color(0.70, 0.68, 0.64), "saturation": 0.6, "wind_strength": 0.05, "dust_height": 0.35})
 	var twig := _prop("res://assets/textures/bark_willow_02/bark_willow_02_%s.jpg", {"tint": Color(0.75, 0.6, 0.45), "wind_strength": 0.03})
 	var crown := shader_mat(FOLIAGE, {"albedo_tex": load(GEN + "acacia_spray.res"), "packed_alpha": true, "alpha_boost": 0.2, "cutoff": 0.4, "tint_a": Color(0.50, 0.60, 0.33), "tint_b": Color(0.92, 0.88, 0.48), "translucency": Color(0.42, 0.44, 0.12), "wind_strength": 0.07})
@@ -44,6 +47,39 @@ func build(data: WorldData) -> void:
 	_model("dry_branches_medium_01", data.items["branch"], 30.0, {})
 	_model("namaqualand_stones_01", data.items["stone"], 22.0, {"saturation": 0.7})
 	_model("wild_rooibos_bush", data.items["bush"], 32.0, {})
+
+
+func _build_canyon(data: WorldData, dir: String) -> void:
+	var bark := _prop("res://assets/textures/bark_willow_02/bark_willow_02_%s.jpg", {"tint": Color(0.66, 0.58, 0.50), "saturation": 0.5, "wind_strength": 0.03, "dust_height": 0.3})
+	var twig := _prop("res://assets/textures/bark_willow_02/bark_willow_02_%s.jpg", {"tint": Color(0.62, 0.55, 0.47), "saturation": 0.5, "wind_strength": 0.03})
+	var needles := shader_mat(FOLIAGE, {"albedo_tex": load(GEN + "acacia_spray.res"), "packed_alpha": true, "alpha_boost": 0.2, "cutoff": 0.4, "tint_a": Color(0.30, 0.40, 0.22), "tint_b": Color(0.52, 0.56, 0.32), "translucency": Color(0.07, 0.09, 0.03), "wind_strength": 0.03})
+	var crown := shader_mat(FOLIAGE, {"albedo_tex": load(GEN + "acacia_spray.res"), "packed_alpha": true, "alpha_boost": 0.2, "cutoff": 0.4, "tint_a": Color(0.52, 0.66, 0.28), "tint_b": Color(0.98, 0.90, 0.38), "translucency": Color(0.26, 0.28, 0.06), "wind_strength": 0.09})
+	var sage := _leaf("searsia_lucida_diffuse", "searsia_lucida_alpha", {"tint_a": Color(0.62, 0.74, 0.58), "tint_b": Color(0.95, 0.98, 0.78), "translucency": Color(0.24, 0.28, 0.16), "wind_strength": 0.04})
+	for v in 3:
+		var pts := _select(data.items["juniper"], v)
+		var ranges := [[0.0, 14.0], [14.0, 42.0], [42.0, 130.0], [130.0, 1600.0]]
+		for l in 4:
+			_place(load(dir + "juniper_%d_lod%d.res" % [v, l]), [bark, needles], pts, ranges[l], [32.0, 64.0, CHUNK, 256.0][l], l == 2)
+		_place(load(dir + "juniper_%d_lod1.res" % v), [bark, needles], pts, [0.0, 42.0], 64.0, true, Transform3D.IDENTITY, true)
+		_place(load(dir + "juniper_%d_lod3.res" % v), [bark, needles], _select(data.items["juniper_far"], v), [0.0, 0.0], 500.0, false)
+		_trunk_bodies(pts, 0.16)
+		var brush := _select(data.items["sage"], v)
+		_place(load(GEN + "shrub_%d_lod0.res" % v), [twig, sage], brush, [0.0, 10.0], 32.0, false)
+		_place(load(GEN + "shrub_%d_lod1.res" % v), [twig, sage], brush, [10.0, 32.0], 64.0, true)
+		_place(load(GEN + "shrub_%d_lod2.res" % v), [twig, sage], brush, [32.0, 260.0], CHUNK, false)
+		var id: String = ["namaqualand_boulder_03", "namaqualand_boulder_04", "namaqualand_boulder_06"][v]
+		var red := {"saturation": 0.9, "dust_height": 0.35, "dust": Color(0.50, 0.29, 0.18), "tint": Color(1.0, 0.70, 0.52)}
+		_rock(id, _select(data.items["boulder"], v), 28.0, 0.35, red)
+		var rubble := _select(data.items["rubble"], v)
+		_place(load(GEN + id + "_lod1.res"), [prop_material(id, red)], rubble, [0.0, 320.0], CHUNK, true)
+	for v in 2:
+		var pts := _select(data.items["cottonwood"], v)
+		var ranges := [[0.0, 22.0], [22.0, 70.0], [70.0, 190.0], [190.0, 1600.0]]
+		for l in 4:
+			_place(load(dir + "cottonwood_%d_lod%d.res" % [v, l]), [bark, crown], pts, ranges[l], [0.0, 64.0, CHUNK, 256.0][l], l == 1 or l == 2)
+		_place(load(dir + "cottonwood_%d_lod1.res" % v), [bark, crown], pts, ranges[0], 0.0, true, Transform3D.IDENTITY, true)
+		_trunk_bodies(pts, 0.32)
+	_model("namaqualand_stones_01", data.items["stone"], 22.0, {"saturation": 0.8, "tint": Color(1.0, 0.74, 0.58)}, 32.0)
 
 
 # --- Materials ----------------------------------------------------------------
@@ -156,8 +192,8 @@ func _add_ranged(node: GeometryInstance3D, dist: Array, margin: float, cast: Geo
 
 
 ## Simplified scan in two levels of detail, with convex collision.
-func _rock(id: String, pts: PackedFloat32Array, near: float, dust: float) -> void:
-	var mat := prop_material(id, {"saturation": 0.75, "dust_height": dust})
+func _rock(id: String, pts: PackedFloat32Array, near: float, dust: float, look := {}) -> void:
+	var mat := prop_material(id, look if look else {"saturation": 0.75, "dust_height": dust})
 	var low: Mesh = load(GEN + id + "_lod1.res")
 	_place(load(GEN + id + "_lod0.res"), [mat], pts, [0.0, near], 0.0, true)
 	_place(low, [mat], pts, [near, 700.0], CHUNK, true)
@@ -178,7 +214,7 @@ static func prop_material(id: String, params: Dictionary) -> ShaderMaterial:
 
 
 ## Every mesh of an imported model is a variant, recentred on its base.
-func _model(id: String, pts: PackedFloat32Array, reach: float, params: Dictionary) -> void:
+func _model(id: String, pts: PackedFloat32Array, reach: float, params: Dictionary, chunk := 0.0) -> void:
 	var scene: Node = (load(MODELS + "%s/%s.gltf" % [id, id]) as PackedScene).instantiate()
 	var meshes := scene.find_children("*", "MeshInstance3D", true, false)
 	for v in meshes.size():
@@ -191,7 +227,7 @@ func _model(id: String, pts: PackedFloat32Array, reach: float, params: Dictionar
 		var mats := []
 		for s in mi.mesh.get_surface_count():
 			mats.append(_convert(id, mi.mesh.surface_get_material(s), params))
-		_place(mi.mesh, mats, sel, [0.0, reach], 0.0, false, local)
+		_place(mi.mesh, mats, sel, [0.0, reach], chunk, false, local)
 	scene.free()
 
 

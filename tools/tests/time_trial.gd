@@ -19,14 +19,17 @@ func ride(until: Callable, limit:=26000):
 	var n:=0; var was:=false
 	while not until.call() and n<limit:
 		steer(); await physics_frame; n+=1
-		if b.crashed and not was: falls+=1
+		if b.crashed and not was: falls+=1; print("chute en ",b.global_position.snapped(Vector3.ONE*.1)," vitesse ",snappedf(b.speed,.1))
 		was=b.crashed
 	return n<limit
 func _run():
 	Engine.time_scale=4.0; Engine.physics_ticks_per_second=480; Engine.max_physics_steps_per_frame=32
-	m=load("res://scenes/main.tscn").instantiate(); root.add_child(m); b=m.moto; t=m.trial
+	var a:=OS.get_cmdline_user_args(); var bike:=int(a[1]) if a.size()>1 else 0; c=int(a[0]) if a else 0
+	# The map follows the saved circuit: choose it in a file of our own.
+	var own:="user://test_garage_%d_%d.cfg" % [c,bike]; var cfg:=ConfigFile.new(); cfg.set_value("garage","circuit",c); cfg.save(own)
+	m=load("res://scenes/main.tscn").instantiate(); m.get_node("HUD/Garage").file=own; root.add_child(m); b=m.moto; t=m.trial; DirAccess.remove_absolute(own)
 	while m._scout: await process_frame
-	var a:=OS.get_cmdline_user_args(); var bike:=int(a[1]) if a.size()>1 else 0; c=int(a[0]) if a else 0; t.choose(c,bike); b.equip(bike); print(WorldData.CIRCUITS[c].name,", ",b.spec.name)
+	t.choose(c,bike); b.equip(bike); print(WorldData.CIRCUITS[c].name,", ",b.spec.name)
 	t.file="user://test_lap_%d_%d.dat" % [c,bike]; t.best=0.0; t._best_track.clear(); t._best_splits.clear(); DirAccess.remove_absolute(t.file)
 	m._restart(); while m._fading: await process_frame
 	print("depart: en selle ",m.player.riding,", a ",snappedf(b.global_position.distance_to(t._gates[0].origin),.1)," m de la ligne, chrono ",t.running)

@@ -36,7 +36,7 @@ func build(data: WorldData, ground: ShaderMaterial, users: Array[ShaderMaterial]
 	material_override = ground.duplicate()
 	(material_override as ShaderMaterial).set_shader_parameter("patch_mesh", true)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	custom_aabb = AABB(Vector3(-PATCH, -80, -PATCH), Vector3(PATCH * 2, 160, PATCH * 2))
+	custom_aabb = AABB(Vector3(-PATCH, -80, -PATCH), Vector3(PATCH * 2, 480, PATCH * 2))
 	_users = users.duplicate()
 	_users.append(ground)
 	_users.append(material_override)

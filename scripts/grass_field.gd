@@ -23,7 +23,7 @@ var _tufts: Array[MultiMesh] = []
 var materials: Array[ShaderMaterial] = []
 
 
-func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex: Texture2D) -> void:
+func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex: Texture2D, map := "savane") -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
 	for ring: Array in RINGS:
@@ -33,6 +33,8 @@ func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex:
 		_rings.append(parent)
 		add_child(parent)
 		var mat: ShaderMaterial = material.duplicate()
+		if map == "canyon":
+			Terrain.tint(mat)
 		mat.set_shader_parameter("height_map", height_tex)
 		mat.set_shader_parameter("mask_map", mask_tex)
 		mat.set_shader_parameter("mud_map", mud_tex)
@@ -60,7 +62,7 @@ func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex:
 				node.multimesh = mm
 				node.material_override = mat
 				node.position = Vector3(i * tile, 0, j * tile)
-				node.custom_aabb = AABB(Vector3(-1, -60, -1), Vector3(tile + 2, 120, tile + 2))
+				node.custom_aabb = AABB(Vector3(-1, -60, -1), Vector3(tile + 2, 380, tile + 2))
 				node.layers = Waterhole.NO_REFLECTION
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				parent.add_child(node)
