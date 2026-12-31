@@ -51,6 +51,8 @@ const WHIP_MAX := 1.5
 const WHIP_YAW := 0.75
 const WHIP_ROLL := 0.85
 const FLIP_RATE := 7.0
+## Middle of the bike, which it turns around in the air.
+const MIDDLE := Vector3(0, 0.55, 0)
 ## Steering head axis, tilted back like the fork.
 const HEAD_AXIS := Vector3(0, 0.891, 0.454)
 const SWING_ARM := 0.67
@@ -107,6 +109,11 @@ var _whip := 0.0
 var _best_whip := 0.0
 var _whip_rate := 0.0
 var _air_time := 0.0
+## Where the middle was at take-off, from the origin of the bike.
+var _aloft := MIDDLE
+var _tumbling := 0.0
+## What the camera has yet to catch up after a landing.
+var _view_lag := Vector3.ZERO
 ## A flip was started in this flight: nothing levels the bike any more.
 var _flipped := false
 var _spun := 0.0
@@ -381,6 +388,7 @@ func _ride_ground(gas: float, weight: float, delta: float) -> void:
 		# Within the droop of the suspension the tyres still touch.
 		if gap > DROOP and grounded:
 			grounded = false
+			_aloft = model.transform * MIDDLE
 			_spun = 0.0
 			_pitch += wheelie - stoppie
 			_pitch_rate += _wheelie_rate - _stoppie_rate
@@ -420,10 +428,16 @@ func _touch_down(slope: float) -> bool:
 	if rider and (impact > CRASH_IMPACT or off < -CRASH_NOSE or off > CRASH_TAIL or absf(_whip) > CRASH_WHIP or absf(lean + _whip * WHIP_ROLL) > CRASH_ROLL):
 		crash(velocity * 0.8 + Vector3.UP * minf(impact * 0.25, 3.0), signf(-off) * 4.0)
 		return true
+	var middle := to_global(_aloft)
 	# The bike lands exactly as it was flying: heading and roll keep the whip, so it slides.
 	rotation.y += _whip * WHIP_YAW
 	_last_yaw += _whip * WHIP_YAW
 	lean += _whip * WHIP_ROLL
+	# On the ground it turns around its tyres again: move those, not the bike.
+	var step := middle - to_global(Basis.from_euler(Vector3(_pitch, 0, lean)) * MIDDLE)
+	step.y = 0.0
+	global_position += step
+	_view_lag -= step
 	_end_flight()
 	if rider and absf(spun) > 5.0:
 		told.emit("Salto arrière !" if spun > 0.0 else "Salto avant !")
@@ -436,6 +450,7 @@ func _end_flight() -> void:
 	_whip = 0.0
 	_whip_rate = 0.0
 	_air_time = 0.0
+	_aloft = MIDDLE
 	_best_whip = 0.0
 	_flipped = false
 
@@ -619,10 +634,14 @@ func update_view(delta: float) -> void:
 	var nose := Vector3(0, wheel_radius, -front_axle)
 	model.rotation.x -= stoppie
 	model.position += nose - Basis(Vector3.RIGHT, -stoppie) * nose
-	if not grounded or crashed:
-		# In the air it turns around its middle; on its side it rests on bar and peg.
-		var middle := Vector3(0, 0.55, 0) * float(not grounded)
-		model.position += middle - model.basis * middle
+	_tumbling = move_toward(_tumbling, float(crashed and not grounded), delta * 5.0) if crashed else 1.0
+	if crashed:
+		# On its side it rests on bar and peg.
+		model.position += (MIDDLE - model.basis * MIDDLE) * _tumbling
+	elif not grounded:
+		_aloft.y = lerpf(_aloft.y, MIDDLE.y, minf(delta * 5.0, 1.0))
+		_aloft.z = lerpf(_aloft.z, 0.0, minf(delta * 5.0, 1.0))
+		model.position = _aloft - model.basis * MIDDLE
 	if grounded and not crashed:
 		model.position.y -= SINK + SQUASH
 	if crashed:
@@ -663,6 +682,7 @@ func _move_camera(delta: float, pace: float) -> void:
 		if absf(speed) > 3.0 and _idle_look > 1.2:
 			rider.rotation.y = lerp_angle(rider.rotation.y, yaw, minf(delta * 2.0, 1.0))
 	_last_yaw = rotation.y
+	_view_lag *= exp(-delta * 3.0)
 	rider.velocity = velocity
 	rider.global_position = global_position
 	_shake = move_toward(_shake, 0.0, delta * 2.2)
@@ -671,7 +691,7 @@ func _move_camera(delta: float, pace: float) -> void:
 	var cam := rider.camera
 	if chase or crashed:
 		_boom = lerpf(_boom, 3.6 + 1.3 * pace, minf(delta * 3.0, 1.0))
-		var goal := figure.centre() + Vector3.UP * 0.5 if crashed else global_position + Vector3.UP * 1.25
+		var goal := figure.centre() + Vector3.UP * 0.5 if crashed else global_position + _view_lag + Vector3.UP * 1.25
 		# Eases over to the fallen rider and back.
 		_pivot = goal if not crashed and _pivot.distance_to(goal) > 12.0 else goal + (_pivot - goal) * exp(-delta * (7.0 if crashed else 40.0))
 		var target := _pivot

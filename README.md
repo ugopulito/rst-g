@@ -78,6 +78,7 @@ godot --headless --audio-driver Dummy --path . -s tools/tests/ride.gd          #
 godot --headless --audio-driver Dummy --path . -s tools/tests/jump_slide.gd    # saut, glisse
 godot --headless --audio-driver Dummy --path . -s tools/tests/wheelie.gd       # accélération, cabrage, pointe
 godot --headless --audio-driver Dummy --path . -s tools/tests/falls_tricks.gd  # chutes, figures, dérapages
+godot --headless --audio-driver Dummy --path . -s tools/tests/air_shift.gd     # sauts penchés : aucun décalage latéral
 godot --headless --audio-driver Dummy --path . -s tools/tests/free_ride.gd -- 1  # fréquence des chutes (graine)
 ```
 
