@@ -2,7 +2,7 @@ extends SceneTree
 ## Jumps taken leaning: the middle of the bike must follow its speed, without any sideways step.
 func _initialize(): _run.call_deferred()
 func _run():
-	var m=load("res://scenes/main.tscn").instantiate(); root.add_child(m); var b: Motorcycle=m.moto
+	var m=load("res://scenes/main.tscn").instantiate(); m.get_node("HUD/Garage").file="user://test_default.cfg"; root.add_child(m); var b: Motorcycle=m.moto
 	while m._scout: await process_frame
 	b.mount(m.player); b.collision_mask=0
 	for c in [["droit",0.0,0.0],["penche en virage",.5,0.0],["whip",0.0,1.0],["penche et whip",-.5,1.0]]:

@@ -8,7 +8,7 @@ func deg(x): return snappedf(rad_to_deg(x),1)
 func _initialize(): _run.call_deferred()
 func _run():
 	Engine.time_scale=2.0; Engine.physics_ticks_per_second=240; Engine.max_physics_steps_per_frame=32
-	var m=load("res://scenes/main.tscn").instantiate(); root.add_child(m); b=m.moto; d=m.DATA
+	var m=load("res://scenes/main.tscn").instantiate(); m.get_node("HUD/Garage").file="user://test_default.cfg"; root.add_child(m); b=m.moto; d=m.DATA
 	for i in 20: await physics_frame
 	b.mount(m.player); put(-15,-42,.8,0); await key(KEY_W,true)
 	var mx:=0.0; var up:=0; var t50:=0.0; var t100:=0.0; var line:=""

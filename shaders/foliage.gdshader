@@ -4,6 +4,9 @@ render_mode cull_disabled, depth_draw_opaque;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D alpha_tex : filter_linear_mipmap_anisotropic, repeat_disable;
+// Relief of the leaves, as the meshes carry no tangents the frame comes from the picture.
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float normal_depth = 0.0;
 uniform vec3 tint_a : source_color = vec3(1.0);
 uniform vec3 tint_b : source_color = vec3(1.0);
 uniform vec3 translucency : source_color = vec3(0.3, 0.35, 0.08);
@@ -47,6 +50,19 @@ void fragment() {
 	ALBEDO = c * mix(tint_a, tint_b, hue) * mix(0.42, 1.0, COLOR.r);
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
+	}
+	if (normal_depth > 0.0) {
+		vec3 px_p = dFdx(VERTEX);
+		vec3 py_p = dFdy(VERTEX);
+		vec2 px_t = dFdx(UV);
+		vec2 py_t = dFdy(UV);
+		vec3 a_p = cross(py_p, NORMAL);
+		vec3 b_p = cross(NORMAL, px_p);
+		vec3 t = a_p * px_t.x + b_p * py_t.x;
+		vec3 b = a_p * px_t.y + b_p * py_t.y;
+		float size = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
+		vec2 bump = (texture(normal_tex, UV).rg * 2.0 - 1.0) * normal_depth;
+		NORMAL = normalize(NORMAL + (t * bump.x - b * bump.y) * size);
 	}
 	BACKLIGHT = translucency * COLOR.r * 2.4;
 	ROUGHNESS = 0.62;

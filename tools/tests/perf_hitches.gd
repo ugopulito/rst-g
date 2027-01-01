@@ -6,7 +6,7 @@ func key(k,on):
 	var e:=InputEventKey.new(); e.physical_keycode=k; e.pressed=on; Input.parse_input_event(e)
 func _run():
 	var log:=FileAccess.open(OUT+"perf_hitches.txt",FileAccess.WRITE); seed(4)
-	var m=load("res://scenes/main.tscn").instantiate(); root.add_child(m); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var m=load("res://scenes/main.tscn").instantiate(); m.get_node("HUD/Garage").file="user://test_default.cfg"; root.add_child(m); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	while m._scout: await process_frame
 	for i in 60: await process_frame
 	var b: Motorcycle=m.moto; b.mount(m.player); b.collision_mask=0; b.global_position=Vector3(52,b._height(52,107),107); b.rotation.y=-1.5; key(KEY_W,true)

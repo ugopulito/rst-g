@@ -21,7 +21,7 @@ func land(n:=400):
 func _initialize(): _run.call_deferred()
 func _run():
 	Engine.time_scale=2.0; Engine.physics_ticks_per_second=240; Engine.max_physics_steps_per_frame=32
-	m=load("res://scenes/main.tscn").instantiate(); root.add_child(m); b=m.moto; b.told.connect(func(t): said=t)
+	m=load("res://scenes/main.tscn").instantiate(); m.get_node("HUD/Garage").file="user://test_default.cfg"; root.add_child(m); b=m.moto; b.told.connect(func(t): said=t)
 	while m._scout: await process_frame
 	b.mount(m.player); for i in 10: await physics_frame
 	put(-15,26,0,16); await key(KEY_W,true)

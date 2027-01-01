@@ -202,7 +202,7 @@ func acacia(tree_seed: int, h: float, radius: float, n_pads: int, trunk_ratio: f
 		pad_r *= 1.35
 	var out: Array[ArrayMesh] = []
 	# [cards per pad, card length, trunk sides, max branch depth, twigs per pad]
-	for lod: Array in [[34, 0.95, 14, 99, 5], [12, 1.45, 7, 3, 0], [4, 2.1, 4, 0, 0], [1, 3.8, 4, -1, 0]]:
+	for lod: Array in [[34, 0.95, 14, 99, 5], [12, 1.45, 7, 3, 0], [4, 2.1, 4, 3, 0], [1, 3.8, 4, 2, 0]]:
 		rng.seed = tree_seed + 77
 		var bark := Buf.new()
 		var leaves := Buf.new()
@@ -222,7 +222,7 @@ func acacia(tree_seed: int, h: float, radius: float, n_pads: int, trunk_ratio: f
 				pts = PackedVector3Array([pts[0], pts[pts.size() - 1]])
 				sides = 3
 			tube(bark, pts, br.r0, br.r1, sides, 0.0, 0.25)
-		for pad_i in range(0, pads.size(), 2 if lod[3] < 0 and not bushy else 1):
+		for pad_i in pads.size():
 			var pad: Vector3 = pads[pad_i]
 			var size := pad_r * rng.randf_range(0.85, 1.15)
 			var hue := rng.randf()
@@ -230,7 +230,7 @@ func acacia(tree_seed: int, h: float, radius: float, n_pads: int, trunk_ratio: f
 				var a := rng.randf() * TAU
 				var end := pad + Vector3(cos(a), rng.randf_range(0.05, 0.3), sin(a)) * size * 0.8
 				tube(bark, bezier(pad, pad.lerp(end, 0.5) + Vector3(0, 0.06, 0), end, 2, 0.02), twig * 0.5, 0.004, 3, 0.0, 0.4)
-			for _c in int(lod[0]) + (1 if bushy and far else 0):
+			for c in int(lod[0]) + (1 if bushy and far else 0):
 				var a := rng.randf() * TAU
 				var rad := sqrt(rng.randf())
 				var lift := rng.randf_range(-0.35, 1.0)
@@ -245,6 +245,9 @@ func acacia(tree_seed: int, h: float, radius: float, n_pads: int, trunk_ratio: f
 				var length: float = lod[1] * card * rng.randf_range(0.7, 1.2) * (0.75 + 0.25 * h / 7.0)
 				var up := (Vector3.UP + Vector3(rng.randfn(), 0, rng.randfn()) * (1.6 if bushy else 0.45)).normalized()
 				var nor := (Vector3.UP * 0.75 + Vector3(p.x, 0, p.z) / radius * 0.8 + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * 0.28).normalized()
+				if far and not bushy and (pad_i + c) % 2:
+					# Flat cards vanish when seen from the side: half of them stand up.
+					up = Vector3(cos(da + PI / 2), 0.3, sin(da + PI / 2)).normalized()
 				if bushy:
 					nor = (Vector3(p.x, (p.y - h * 0.5) * radius / h * 1.6, p.z) / radius + Vector3(0, 0.45, 0) + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * 0.2).normalized()
 				var ao := clampf(0.42 + 0.5 * smoothstep(-0.35, 0.8, lift) + 0.2 * p.length() / (radius + h) + 0.05, 0.3, 1.0)

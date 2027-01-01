@@ -7,7 +7,7 @@ func press(b,hold:=2):
 func wait(n): for i in n: await physics_frame
 func _initialize(): _run.call_deferred()
 func _run():
-	var m=load("res://scenes/main.tscn").instantiate(); root.add_child(m); var b: Motorcycle=m.moto; var p: Player=m.player; var s: RideSound=b.engine
+	var m=load("res://scenes/main.tscn").instantiate(); m.get_node("HUD/Garage").file="user://test_default.cfg"; root.add_child(m); var b: Motorcycle=m.moto; var p: Player=m.player; var s: RideSound=b.engine
 	while m._scout: await process_frame
 	var at:=p.global_position; await axis(1,-1.0); await wait(120); await axis(1,0.0); print("stick 1 s: marche ",snappedf(at.distance_to(p.global_position),.1)," m")
 	var y:=p.rotation.y; await axis(2,1.0); await wait(60); await axis(2,0.0); print("regard 0,5 s: ",snappedf(rad_to_deg(p.rotation.y-y),1)," deg")

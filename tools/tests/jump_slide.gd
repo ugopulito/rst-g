@@ -6,7 +6,7 @@ func wait(n): for i in n: await physics_frame
 func _initialize(): _run.call_deferred()
 func _run():
 	Engine.time_scale=2.0; Engine.physics_ticks_per_second=240; Engine.max_physics_steps_per_frame=32
-	var m=load("res://scenes/main.tscn").instantiate(); root.add_child(m); var b: Motorcycle=m.moto; var d: WorldData=m.DATA
+	var m=load("res://scenes/main.tscn").instantiate(); m.get_node("HUD/Garage").file="user://test_default.cfg"; root.add_child(m); var b: Motorcycle=m.moto; var d: WorldData=m.DATA
 	await wait(30); b.mount(m.player)
 	# steepest take-off: scan the circuit for a crest followed by a drop
 	var best:=0.0; var at:=Vector2.ZERO; var dir:=Vector2.ZERO

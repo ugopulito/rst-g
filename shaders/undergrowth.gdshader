@@ -12,6 +12,9 @@ uniform float ring_begin = 0.0;
 uniform float ring_end = 30.0;
 // Ferns keep to shaded hollows, grass to the light.
 uniform bool fern = false;
+// Share of sun-dried colour, and of the clumps that grow.
+uniform float dry = 0.0;
+uniform float share = 1.0;
 uniform vec3 tint_a : source_color = vec3(1.0);
 uniform vec3 tint_b : source_color = vec3(1.0);
 uniform float gain = 1.5;
@@ -49,6 +52,7 @@ void vertex() {
 	} else {
 		grow *= smoothstep(rnd * 0.55, rnd * 0.55 + 0.15, m.r * mix(0.4, 1.9, patches));
 	}
+	grow *= step(hash(o.zx * 3.0), share);
 	inst = rnd;
 	if (grow < 0.05) {
 		VERTEX = o - vec3(0.0, 500.0, 0.0);
@@ -77,7 +81,8 @@ void fragment() {
 	float mip = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
 	ALPHA = tex.a * (1.0 + mip * 0.2);
 	ALPHA_SCISSOR_THRESHOLD = 0.4;
-	vec3 c = tex.rgb * gain * mix(tint_a, tint_b, fract(inst * 7.0 + COLOR.g));
+	float bare = dot(tex.rgb, vec3(0.3, 0.55, 0.15));
+	vec3 c = mix(tex.rgb, vec3(bare) * 1.5, dry) * gain * mix(tint_a, tint_b, fract(inst * 7.0 + COLOR.g));
 	ALBEDO = c * mix(0.55, 1.0, COLOR.r);
 	BACKLIGHT = c * 0.55;
 	ROUGHNESS = 0.65;

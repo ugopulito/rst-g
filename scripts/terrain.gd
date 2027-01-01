@@ -14,6 +14,9 @@ func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex:
 	# The scene keeps its materials between two maps: work on a copy.
 	material = material.duplicate()
 	var outer: Array[Mesh] = [outer_mesh]
+	# Stony tracks on every map.
+	for k: String in ["diff", "nor"]:
+		material.set_shader_parameter("sand_" + k, load("res://assets/textures/forest/rocky_trail_%s.jpg" % k))
 	if map == "canyon":
 		var dir: String = WorldData.MAPS[map].dir
 		material.shader = preload("res://shaders/terrain_canyon.gdshader")

@@ -9,7 +9,7 @@ func look(root_node,id,p):
 			if mi.mesh.surface_get_material(s).resource_name==id: return mi.get_surface_override_material(s).get_shader_parameter(p)
 func _initialize(): _run.call_deferred()
 func _run():
-	m=load("res://scenes/main.tscn").instantiate(); root.add_child(m); var g: Garage=m.garage; var b: Motorcycle=m.moto
+	m=load("res://scenes/main.tscn").instantiate(); m.get_node("HUD/Garage").file="user://test_default.cfg"; root.add_child(m); var g: Garage=m.garage; var b: Motorcycle=m.moto
 	while m._scout: await process_frame
 	g.file="user://test_garage.cfg"; DirAccess.remove_absolute(g.file); g.restore(); m.trial.choose(0,0); b.equip(0); m._paint()
 	await key(KEY_TAB); print("ouvert ",g.visible,", pilote montre ",b.figure.visible,", camera du garage ",g.camera.current,", joueur fige ",m.player.held)

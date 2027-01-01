@@ -37,6 +37,10 @@ vec3 sandstone(vec3 p, vec3 n, float dist, out vec3 bumpy) {
 	float lum = dot(top, vec3(0.35, 0.5, 0.15));
 	col += w.y * mix(top, vec3(lum) * vec3(1.45, 1.02, 0.74), 0.55) * 1.7;
 
+	// Grain of the rock within reach.
+	float close = 1.0 - smoothstep(8.0, 32.0, dist);
+	vec2 gx = vec2(texture(rock_diff, ux / 1.9 + 0.3).g, texture(rock_diff, uz / 1.9 + 0.7).g);
+	col *= mix(1.0, 0.55 + 2.2 * (w.x * gx.x + w.z * gx.y + w.y * texture(slab_diff, p.xz / 1.3).g), close * 0.7);
 	vec3 tx = bent(mix(texture(rock_nor, ux / 31.0 + warp).rgb, texture(rock_nor, ux / 6.5).rgb, 0.3 + 0.5 * near));
 	vec3 tz = bent(mix(texture(rock_nor, uz / 31.0 + warp + 0.4).rgb, texture(rock_nor, uz / 6.5).rgb, 0.3 + 0.5 * near));
 	vec3 ty = bent(texture(slab_nor, p.xz / 4.1).rgb);

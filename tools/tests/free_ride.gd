@@ -6,7 +6,7 @@ func _initialize(): _run.call_deferred()
 func _run():
 	Engine.time_scale=4.0; Engine.physics_ticks_per_second=480; Engine.max_physics_steps_per_frame=64
 	seed(int(OS.get_cmdline_user_args()[0]))
-	var m=load("res://scenes/main.tscn").instantiate(); root.add_child(m); var b: Motorcycle=m.moto
+	var m=load("res://scenes/main.tscn").instantiate(); m.get_node("HUD/Garage").file="user://test_default.cfg"; root.add_child(m); var b: Motorcycle=m.moto
 	while m._scout: await process_frame
 	b.mount(m.player); b.collision_mask=0; key(KEY_W,true)
 	var falls:=[]; var t:=0; var dist:=0.0; var top:=0.0; var air:=0; var lands:=[]; var was:=true; var side:=0; var sum:=0.0

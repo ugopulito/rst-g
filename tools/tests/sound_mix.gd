@@ -13,7 +13,7 @@ func steer():
 	Input.action_press("bike_gas",clampf((want-b.speed)*.5,0,1)); Input.action_press("bike_brake",clampf((b.speed-want-2)*.3,0,1))
 func _run():
 	Engine.time_scale=4.0; Engine.physics_ticks_per_second=480; Engine.max_physics_steps_per_frame=32
-	m=load("res://scenes/main.tscn").instantiate(); root.add_child(m); b=m.moto
+	m=load("res://scenes/main.tscn").instantiate(); m.get_node("HUD/Garage").file="user://test_default.cfg"; root.add_child(m); b=m.moto
 	while m._scout: await process_frame
 	m.trial.choose(0,0); b.equip(0); m._restart(); while m._fading: await process_frame
 	k=-1; u=.8; var s:=b.engine; var rows:=[]; var shifts:=0; var gear:=0; var log:=PackedStringArray()

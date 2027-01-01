@@ -14,7 +14,7 @@ func meter(sec):
 	ts.sort(); return [ts[ts.size()/2],g/ts.size()]
 func _run():
 	var log:=FileAccess.open(OUT+"perf_compare.txt",FileAccess.WRITE)
-	m=load("res://scenes/main.tscn").instantiate(); root.add_child(m); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	m=load("res://scenes/main.tscn").instantiate(); m.get_node("HUD/Garage").file="user://test_default.cfg"; root.add_child(m); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	while m._scout: await process_frame
 	for i in 40: await process_frame
 	rid=root.get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(rid,true)

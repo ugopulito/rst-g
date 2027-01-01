@@ -21,6 +21,12 @@ const FOREST := [
 	["res://assets/generated/forest/fern_1.res", 8, 10.0, 48.0, true, 8.0],
 ]
 
+## Scanned tufts among the blades of the dry maps.
+const SCANNED := [
+	["res://assets/generated/forest/tuft_0.res", 20, 0.0, 9.0, false, 3.0],
+	["res://assets/generated/forest/tuft_1.res", 17, 7.0, 34.0, false, 6.0],
+]
+
 ## Tufts allocated, relative to the counts above; thin() picks how many are drawn.
 const DENSEST := 1.8
 
@@ -34,7 +40,7 @@ var materials: Array[ShaderMaterial] = []
 func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex: Texture2D, map := "savane") -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
-	var rings: Array = FOREST if map == "forest" else RINGS
+	var rings: Array = FOREST if map == "forest" else RINGS + SCANNED
 	for ring: Array in rings:
 		var tile: float = ring[5]
 		var parent := Node3D.new()
@@ -42,12 +48,18 @@ func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex:
 		_rings.append(parent)
 		add_child(parent)
 		var mat: ShaderMaterial = material.duplicate()
+		var scanned: bool = "forest/" in (ring[0] as String)
 		if map == "canyon":
 			Terrain.tint(mat)
-		elif map == "forest":
+		if scanned:
 			mat.shader = preload("res://shaders/undergrowth.gdshader")
 			mat.set_shader_parameter("fern", ring[4])
 			mat.set_shader_parameter("albedo_tex", load("res://assets/textures/forest/%s_diff.png" % ("fern_02" if ring[4] else "grass_medium_01")))
+			if map != "forest":
+				mat.set_shader_parameter("dry", 0.8)
+				mat.set_shader_parameter("share", 0.5 if map == "savane" else 0.35)
+				mat.set_shader_parameter("tint_a", Color(1.0, 0.80, 0.50))
+				mat.set_shader_parameter("tint_b", Color(0.95, 0.90, 0.58))
 		mat.set_shader_parameter("height_map", height_tex)
 		mat.set_shader_parameter("mask_map", mask_tex)
 		mat.set_shader_parameter("mud_map", mud_tex)

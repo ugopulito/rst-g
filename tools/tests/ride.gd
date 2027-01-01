@@ -9,7 +9,7 @@ func gap(): var p=m.moto.global_position; return snappedf(p.y-m.DATA.height_at(p
 func _initialize(): _run.call_deferred()
 func _run():
 	Engine.time_scale=4.0; Engine.physics_ticks_per_second=480; Engine.max_physics_steps_per_frame=32
-	m=load("res://scenes/main.tscn").instantiate(); root.add_child(m); var b: Motorcycle=m.moto; var p: Player=m.player
+	m=load("res://scenes/main.tscn").instantiate(); m.get_node("HUD/Garage").file="user://test_default.cfg"; root.add_child(m); var b: Motorcycle=m.moto; var p: Player=m.player
 	await wait(120); print("garee, ecart sol ",gap()," invite visible ",m.hint.visible," dist ",snappedf(b.global_position.distance_to(p.global_position),.1))
 	p.global_position=b.global_position+Vector3(1.6,.3,0); await wait(30); print("approche: invite ",m.hint.visible)
 	key(KEY_E,true); await process_frame; await process_frame; key(KEY_E,false); await process_frame; await wait(10); print("monte: ",p.riding)

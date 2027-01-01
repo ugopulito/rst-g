@@ -19,9 +19,9 @@ func build(data: WorldData, map := "savane") -> void:
 	if map == "forest":
 		_build_forest(data, WorldData.MAPS[map].dir)
 		return
-	var bark := _prop("res://assets/textures/bark_willow_02/bark_willow_02_%s.jpg", {"tint": Color(0.70, 0.68, 0.64), "saturation": 0.6, "wind_strength": 0.05, "dust_height": 0.35})
+	var bark := _prop("res://assets/textures/forest/pine_bark_%s.jpg", {"tint": Color(1.5, 1.36, 1.2), "saturation": 0.35, "normal_depth": 1.5, "wind_strength": 0.05, "dust_height": 0.35})
 	var twig := _prop("res://assets/textures/bark_willow_02/bark_willow_02_%s.jpg", {"tint": Color(0.75, 0.6, 0.45), "wind_strength": 0.03})
-	var crown := shader_mat(FOLIAGE, {"albedo_tex": load(GEN + "acacia_spray.res"), "packed_alpha": true, "alpha_boost": 0.2, "cutoff": 0.4, "tint_a": Color(0.50, 0.60, 0.33), "tint_b": Color(0.92, 0.88, 0.48), "translucency": Color(0.42, 0.44, 0.12), "wind_strength": 0.07})
+	var crown := shader_mat(FOLIAGE, {"albedo_tex": load(GEN + "acacia_spray.res"), "packed_alpha": true, "normal_tex": preload("res://assets/textures/acacia_spray_nor.jpg"), "normal_depth": 0.8, "alpha_boost": 0.2, "cutoff": 0.4, "tint_a": Color(0.50, 0.60, 0.33), "tint_b": Color(0.92, 0.88, 0.48), "translucency": Color(0.42, 0.44, 0.12), "wind_strength": 0.07})
 	var broad := _leaf("searsia_lucida_diffuse", "searsia_lucida_alpha", {"tint_a": Color(0.46, 0.66, 0.26), "tint_b": Color(0.86, 0.94, 0.42), "translucency": Color(0.36, 0.46, 0.08), "wind_strength": 0.05})
 	var soil := _prop("res://assets/textures/dry_ground_rocks/dry_ground_rocks_%s.jpg", {"tint": Color(0.95, 0.60, 0.40), "normal_depth": 1.6})
 
@@ -46,6 +46,8 @@ func build(data: WorldData, map := "savane") -> void:
 
 	for v in 3:
 		_rock(["namaqualand_boulder_03", "namaqualand_boulder_04", "namaqualand_boulder_06"][v], _select(data.items["boulder"], v), 28.0, 0.35)
+	_debris(data, "acacia", [0, 1, 2], 0.95, {"saturation": 0.35, "tint": Color(1.0, 0.84, 0.66), "dust_height": 0.12})
+	_stones(data, 11000, 1100, {"saturation": 0.25, "tint": Color(1.7, 1.34, 1.04), "dust_height": 0.12})
 	_rock("dead_tree_trunk_02", data.items["log"], 28.0, 0.2)
 	_model("dry_branches_medium_01", data.items["branch"], 30.0, {})
 	_model("namaqualand_stones_01", data.items["stone"], 22.0, {"saturation": 0.7})
@@ -53,12 +55,13 @@ func build(data: WorldData, map := "savane") -> void:
 
 
 func _build_canyon(data: WorldData, dir: String) -> void:
-	var bark := _prop("res://assets/textures/bark_willow_02/bark_willow_02_%s.jpg", {"tint": Color(0.66, 0.58, 0.50), "saturation": 0.5, "wind_strength": 0.03, "dust_height": 0.3})
+	var bark := _prop("res://assets/textures/forest/pine_bark_%s.jpg", {"tint": Color(1.5, 1.28, 1.08), "saturation": 0.35, "normal_depth": 1.5, "wind_strength": 0.03, "dust_height": 0.3})
 	var twig := _prop("res://assets/textures/bark_willow_02/bark_willow_02_%s.jpg", {"tint": Color(0.62, 0.55, 0.47), "saturation": 0.5, "wind_strength": 0.03})
-	var needles := shader_mat(FOLIAGE, {"albedo_tex": load(GEN + "acacia_spray.res"), "packed_alpha": true, "alpha_boost": 0.2, "cutoff": 0.4, "tint_a": Color(0.30, 0.40, 0.22), "tint_b": Color(0.52, 0.56, 0.32), "translucency": Color(0.07, 0.09, 0.03), "wind_strength": 0.03})
-	var crown := shader_mat(FOLIAGE, {"albedo_tex": load(GEN + "acacia_spray.res"), "packed_alpha": true, "alpha_boost": 0.2, "cutoff": 0.4, "tint_a": Color(0.52, 0.66, 0.28), "tint_b": Color(0.98, 0.90, 0.38), "translucency": Color(0.26, 0.28, 0.06), "wind_strength": 0.09})
-	var sage := _leaf("searsia_lucida_diffuse", "searsia_lucida_alpha", {"tint_a": Color(0.62, 0.74, 0.58), "tint_b": Color(0.95, 0.98, 0.78), "translucency": Color(0.24, 0.28, 0.16), "wind_strength": 0.04})
-	for v in 3:
+	var needles := shader_mat(FOLIAGE, {"albedo_tex": load(GEN + "acacia_spray.res"), "packed_alpha": true, "normal_tex": preload("res://assets/textures/acacia_spray_nor.jpg"), "normal_depth": 0.8, "alpha_boost": 0.2, "cutoff": 0.4, "tint_a": Color(0.30, 0.40, 0.22), "tint_b": Color(0.52, 0.56, 0.32), "translucency": Color(0.07, 0.09, 0.03), "wind_strength": 0.03})
+	var crown := shader_mat(FOLIAGE, {"albedo_tex": load(GEN + "acacia_spray.res"), "packed_alpha": true, "normal_tex": preload("res://assets/textures/acacia_spray_nor.jpg"), "normal_depth": 0.8, "alpha_boost": 0.2, "cutoff": 0.4, "tint_a": Color(0.52, 0.66, 0.28), "tint_b": Color(0.98, 0.90, 0.38), "translucency": Color(0.26, 0.28, 0.06), "wind_strength": 0.09})
+	var sage := _leaf("searsia_lucida_diffuse", "searsia_lucida_alpha", {"tint_a": Color(0.66, 0.70, 0.58), "tint_b": Color(0.90, 0.90, 0.76), "translucency": Color(0.24, 0.28, 0.16), "wind_strength": 0.04})
+	_pinyons(_select(data.items["juniper"], 1), _select(data.items["juniper_far"], 1))
+	for v: int in [0, 2]:
 		var pts := _select(data.items["juniper"], v)
 		var ranges := [[0.0, 14.0], [14.0, 42.0], [42.0, 130.0], [130.0, 1600.0]]
 		for l in 4:
@@ -66,6 +69,7 @@ func _build_canyon(data: WorldData, dir: String) -> void:
 		_place(load(dir + "juniper_%d_lod1.res" % v), [bark, needles], pts, [0.0, 42.0], 64.0, true, Transform3D.IDENTITY, true)
 		_place(load(dir + "juniper_%d_lod3.res" % v), [bark, needles], _select(data.items["juniper_far"], v), [0.0, 0.0], 500.0, false)
 		_trunk_bodies(pts, 0.16)
+	for v in 3:
 		var brush := _select(data.items["sage"], v)
 		_place(load(GEN + "shrub_%d_lod0.res" % v), [twig, sage], brush, [0.0, 10.0], 32.0, false)
 		_place(load(GEN + "shrub_%d_lod1.res" % v), [twig, sage], brush, [10.0, 32.0], 64.0, true)
@@ -82,7 +86,92 @@ func _build_canyon(data: WorldData, dir: String) -> void:
 			_place(load(dir + "cottonwood_%d_lod%d.res" % [v, l]), [bark, crown], pts, ranges[l], [0.0, 64.0, CHUNK, 256.0][l], l == 1 or l == 2)
 		_place(load(dir + "cottonwood_%d_lod1.res" % v), [bark, crown], pts, ranges[0], 0.0, true, Transform3D.IDENTITY, true)
 		_trunk_bodies(pts, 0.32)
+	_debris(data, "cottonwood", [0, 1], 1.2, {"saturation": 0.3, "tint": Color(1.05, 0.80, 0.62), "dust_height": 0.15, "dust": Color(0.50, 0.29, 0.18)})
+	_stones(data, 15000, 1900, {"saturation": 0.15, "tint": Color(2.0, 1.22, 0.88), "dust_height": 0.12, "dust": Color(0.50, 0.29, 0.18)})
 	_model("namaqualand_stones_01", data.items["stone"], 22.0, {"saturation": 0.8, "tint": Color(1.0, 0.74, 0.58)}, 32.0)
+
+
+const SCANS := "res://assets/generated/forest/"
+const SCANS_TEX := "res://assets/textures/forest/"
+
+
+## Scanned roots at the foot of the large trees.
+func _debris(data: WorldData, kind: String, variants: Array, away: float, look: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	var src := data.items[kind]
+	var pts := [PackedFloat32Array(), PackedFloat32Array()]
+	for k in range(0, src.size(), WorldData.STRIDE):
+		if not int(src[k + 7]) in variants:
+			continue
+		for turn in 3:
+			var a := rng.randf() * TAU
+			var s := src[k + 4]
+			var x := src[k] + cos(a) * away * s
+			var z := src[k + 2] + sin(a) * away * s
+			pts[rng.randi() % 2].append_array([x, data.height_at(x, z) - 0.03, z, -a, s * rng.randf_range(0.9, 1.5), 0.0, 0.0, 0.0])
+	for v in 2:
+		var mat := _prop(SCANS_TEX + "tree_roots_0%d_%%s.jpg" % (v + 1), look)
+		_place(load(SCANS + "roots_%d_lod0.res" % v), [mat], pts[v], [0.0, 8.0], 32.0, false)
+		_place(load(SCANS + "roots_%d_lod1.res" % v), [mat], pts[v], [8.0, 42.0], 64.0, false)
+
+
+## Scanned rocks: small ones anywhere, large solid ones away from the track.
+func _stones(data: WorldData, small: int, large: int, look: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 32
+	var near := []
+	var solid := []
+	for v in 13:
+		near.append(PackedFloat32Array())
+		solid.append(PackedFloat32Array())
+	for n in small + large:
+		var big := n >= small
+		var x := rng.randf_range(-500, 500)
+		var z := rng.randf_range(-500, 500)
+		var clear := 5.0 if big else 1.0
+		var track := 0.0
+		for d: Vector2 in [Vector2.ZERO, Vector2(clear, 0), Vector2(-clear, 0), Vector2(0, clear), Vector2(0, -clear)]:
+			track = maxf(track, data.mask.get_pixel(clampi(int(x + d.x - WorldData.ORIGIN), 0, 1023), clampi(int(z + d.y - WorldData.ORIGIN), 0, 1023)).a)
+		var y := data.height_at(x, z)
+		if track > 0.1 or (y < data.pond.y + 0.3 and Vector2(x - data.pond.x, z - data.pond.z).length() < data.pond.w + 20.0):
+			continue
+		# A large rock comes with its chips.
+		for chip in (6 if big else 1):
+			var s := rng.randf_range(0.10, 0.34)
+			var px := x
+			var pz := z
+			if big and chip == 0:
+				s = rng.randf_range(0.5, 1.5)
+			elif big:
+				px += rng.randfn() * 1.5
+				pz += rng.randfn() * 1.5
+			(solid if big and chip == 0 else near)[rng.randi() % 13].append_array([px, data.height_at(px, pz) - 0.1 * s, pz, rng.randf() * TAU, s, rng.randfn() * 0.15, rng.randfn() * 0.15, 0.0])
+	for v in 13:
+		var id := "rock_%s%d" % ["a" if v < 6 else "b", v if v < 6 else v - 6]
+		var mat := _prop(SCANS_TEX + "rock_moss_set_0%d_%%s.jpg" % (1 if v < 6 else 2), look)
+		_place(load(SCANS + id + "_lod1.res"), [mat], near[v], [0.0, 34.0], 64.0, false)
+		_place(load(SCANS + id + "_lod0.res"), [mat], solid[v], [0.0, 12.0], 64.0, true)
+		var low: Mesh = load(SCANS + id + "_lod1.res")
+		_place(low, [mat], solid[v], [12.0, 260.0], CHUNK, true)
+		_mesh_bodies(low.create_convex_shape(true, false), Transform3D.IDENTITY, solid[v])
+
+
+## Pinyon pines: the young pines of the forest.
+func _pinyons(pts: PackedFloat32Array, far: PackedFloat32Array) -> void:
+	var tints := {"tint_a": Color(0.72, 0.84, 0.60), "tint_b": Color(1.0, 0.98, 0.72)}
+	var leaves := tints.merged({"albedo_tex": load(SCANS_TEX + "pine_sprays_diff.png"), "normal_tex": load(SCANS_TEX + "pine_sprays_nor.jpg"), "translucency": Color(0.14, 0.16, 0.05)})
+	var bark := {"scan_diff": load(SCANS_TEX + "pine_bark_diff.jpg"), "scan_nor": load(SCANS_TEX + "pine_bark_nor.jpg"), "bark_diff": load(SCANS_TEX + "pine_bark_diff.jpg"), "bark_nor": load(SCANS_TEX + "pine_bark_nor.jpg"), "tint": Color(0.95, 0.78, 0.66)}
+	var mats := [shader_mat(preload("res://shaders/bark.gdshader"), bark), shader_mat(preload("res://shaders/needles.gdshader"), leaves)]
+	var photo := [shader_mat(preload("res://shaders/tree_far.gdshader"), tints.merged({"albedo_tex": load(SCANS_TEX + "trees_far_diff.png"), "normal_tex": load(SCANS_TEX + "trees_far_nor.jpg")}))]
+	var id := SCANS + "pine_sapling_medium_c_lod%d.res"
+	_place(load(id % 0), mats, pts, [0.0, 16.0], 32.0, false)
+	_place(load(id % 1), mats, pts, [16.0, 48.0], 64.0, false)
+	_place(load(id % 2), mats, pts, [48.0, 110.0], CHUNK, false)
+	_place(load(id % 2), mats, pts, [0.0, 200.0], 64.0, true, Transform3D.IDENTITY, true)
+	_place(load(id % 3), photo, pts, [110.0, 1600.0], 256.0, false)
+	_place(load(id % 3), photo, far, [0.0, 0.0], 500.0, false)
+	_trunk_bodies(pts, 0.1)
 
 
 func _build_forest(data: WorldData, dir: String) -> void:

@@ -101,13 +101,13 @@ void fragment() {
 #endif
 #ifdef CANYON
 	soil = mix(soil, vec3(dot(soil, vec3(0.35, 0.5, 0.15))), 0.35) * vec3(1.25, 1.08, 0.98);
-	sand *= vec3(1.02, 0.80, 0.64);
+	sand *= vec3(0.78, 0.62, 0.46);
 #elif defined(FOREST)
 	soil = mix(soil, vec3(dot(soil, vec3(0.35, 0.5, 0.15))), 0.50) * vec3(0.66, 0.60, 0.52);
 	sand *= vec3(0.56, 0.50, 0.43);
 #else
 	soil *= vec3(0.58, 0.57, 0.56);
-	sand *= vec3(0.80, 0.71, 0.61);
+	sand *= vec3(0.61, 0.55, 0.44);
 #endif
 
 	float edge = (dot(soil, vec3(0.6)) - 0.2) * 0.8 + (macro - 0.5) * 0.4;
