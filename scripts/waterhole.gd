@@ -14,7 +14,17 @@ var _level := 0.0
 var mirror_scale := 0.35
 
 
-func build(data: WorldData, height_tex: Texture2D) -> void:
+## Reads the relief to find water near the camera, on maps with a stream.
+var _data: WorldData
+
+
+func build(data: WorldData, height_tex: Texture2D, map := "savane") -> void:
+	if map == "forest":
+		_data = data
+		material = material.duplicate()
+		material.set_shader_parameter("mud", Color(0.20, 0.17, 0.11))
+		material.set_shader_parameter("deep", Color(0.030, 0.045, 0.035))
+		material.set_shader_parameter("murkiness", 1.3)
 	_level = data.pond.y
 	position = Vector3(data.pond.x, _level, data.pond.z)
 	var plane := PlaneMesh.new()
@@ -26,7 +36,7 @@ func build(data: WorldData, height_tex: Texture2D) -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_view.positional_shadow_atlas_size = 0
 	_camera.cull_mask = 0xFFFFF & ~NO_REFLECTION
-	_camera.far = 3000.0
+	_camera.far = 160.0 if _data else 3000.0
 	_view.add_child(_camera)
 	add_child(_view)
 	material.set_shader_parameter("height_map", height_tex)
@@ -41,7 +51,7 @@ func depth_at(p: Vector3, ground: float) -> float:
 
 ## force: render the mirror even from afar, to compile its shaders at start-up.
 func update_mirror(cam: Camera3D, force := false) -> void:
-	var away := Vector2(cam.global_position.x - position.x, cam.global_position.z - position.z).length()
+	var away := Vector2(cam.global_position.x - position.x, cam.global_position.z - position.z).length() if not _data else _away(cam.global_position)
 	var on := force or (away < MIRROR_RANGE and cam.global_position.y > _level)
 	material.set_shader_parameter("mirror_mix", 1.0 - smoothstep(MIRROR_RANGE * 0.7, MIRROR_RANGE, away) if on else 0.0)
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
@@ -57,6 +67,16 @@ func update_mirror(cam: Camera3D, force := false) -> void:
 	var p := cam.global_position
 	_camera.global_transform = Transform3D(Basis(r.call(b.x), -r.call(b.y), r.call(b.z)), Vector3(p.x, 2.0 * _level - p.y, p.z))
 	_camera.fov = cam.fov
+
+
+## Rough distance to the stream.
+func _away(p: Vector3) -> float:
+	for r: float in [0.0, 7.0, 14.0, 22.0, 30.0]:
+		for k in 8:
+			var q := Vector2(p.x, p.z) + Vector2.from_angle(k * TAU / 8.0) * r
+			if _data.height_at(q.x, q.y) < _level - 0.1:
+				return r + 8.0
+	return 1e6
 
 
 ## step: strength of the rings around the walker, 0 when out of the water.

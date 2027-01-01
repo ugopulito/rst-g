@@ -13,6 +13,14 @@ const RINGS := [
 	["res://assets/generated/herb_far.res", 60, 14.0, 60.0, true, 24.0],
 ]
 
+## Undergrowth of the forest: clumps of scanned plants. Fifth value: ferns or grass.
+const FOREST := [
+	["res://assets/generated/forest/tuft_0.res", 20, 0.0, 9.0, false, 3.0],
+	["res://assets/generated/forest/tuft_1.res", 17, 7.0, 34.0, false, 6.0],
+	["res://assets/generated/forest/fern_0.res", 9, 0.0, 12.0, true, 4.0],
+	["res://assets/generated/forest/fern_1.res", 8, 10.0, 48.0, true, 8.0],
+]
+
 ## Tufts allocated, relative to the counts above; thin() picks how many are drawn.
 const DENSEST := 1.8
 
@@ -26,7 +34,8 @@ var materials: Array[ShaderMaterial] = []
 func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex: Texture2D, map := "savane") -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
-	for ring: Array in RINGS:
+	var rings: Array = FOREST if map == "forest" else RINGS
+	for ring: Array in rings:
 		var tile: float = ring[5]
 		var parent := Node3D.new()
 		parent.set_meta("tile", tile)
@@ -35,6 +44,10 @@ func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex:
 		var mat: ShaderMaterial = material.duplicate()
 		if map == "canyon":
 			Terrain.tint(mat)
+		elif map == "forest":
+			mat.shader = preload("res://shaders/undergrowth.gdshader")
+			mat.set_shader_parameter("fern", ring[4])
+			mat.set_shader_parameter("albedo_tex", load("res://assets/textures/forest/%s_diff.png" % ("fern_02" if ring[4] else "grass_medium_01")))
 		mat.set_shader_parameter("height_map", height_tex)
 		mat.set_shader_parameter("mask_map", mask_tex)
 		mat.set_shader_parameter("mud_map", mud_tex)

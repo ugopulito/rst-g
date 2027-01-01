@@ -16,6 +16,9 @@ func build(data: WorldData, map := "savane") -> void:
 	if map == "canyon":
 		_build_canyon(data, WorldData.MAPS[map].dir)
 		return
+	if map == "forest":
+		_build_forest(data, WorldData.MAPS[map].dir)
+		return
 	var bark := _prop("res://assets/textures/bark_willow_02/bark_willow_02_%s.jpg", {"tint": Color(0.70, 0.68, 0.64), "saturation": 0.6, "wind_strength": 0.05, "dust_height": 0.35})
 	var twig := _prop("res://assets/textures/bark_willow_02/bark_willow_02_%s.jpg", {"tint": Color(0.75, 0.6, 0.45), "wind_strength": 0.03})
 	var crown := shader_mat(FOLIAGE, {"albedo_tex": load(GEN + "acacia_spray.res"), "packed_alpha": true, "alpha_boost": 0.2, "cutoff": 0.4, "tint_a": Color(0.50, 0.60, 0.33), "tint_b": Color(0.92, 0.88, 0.48), "translucency": Color(0.42, 0.44, 0.12), "wind_strength": 0.07})
@@ -80,6 +83,69 @@ func _build_canyon(data: WorldData, dir: String) -> void:
 		_place(load(dir + "cottonwood_%d_lod1.res" % v), [bark, crown], pts, ranges[0], 0.0, true, Transform3D.IDENTITY, true)
 		_trunk_bodies(pts, 0.32)
 	_model("namaqualand_stones_01", data.items["stone"], 22.0, {"saturation": 0.8, "tint": Color(1.0, 0.74, 0.58)}, 32.0)
+
+
+func _build_forest(data: WorldData, dir: String) -> void:
+	const TEX := "res://assets/textures/forest/"
+	# Tree, picture of its foot, radius of the trunk.
+	var kinds := [["pine_01", "pine_trunk_01", 0.24], ["pine_02", "pine_trunk_02", 0.24], ["pine_03", "pine_trunk_03", 0.22], ["pine_05", "pine_trunk_02", 0.24], ["pine_sapling_medium_c", "", 0.08],
+		["silver_fir_01", "pine_trunk_01", 0.24], ["silver_fir_03", "pine_trunk_03", 0.22], ["silver_fir_05", "pine_trunk_02", 0.24], ["fir_sapling_medium_a", "", 0.07], ["fir_sapling_medium_b", "", 0.07]]
+	var green := {
+		"pine": {"tint_a": Color(0.86, 0.95, 0.72), "tint_b": Color(1.0, 1.0, 0.78), "translucency": Color(0.16, 0.19, 0.05)},
+		"fir": {"tint_a": Color(0.85, 0.98, 0.78), "tint_b": Color(1.0, 1.0, 0.80), "translucency": Color(0.11, 0.16, 0.04)},
+	}
+	var leaves := {}
+	var far := {}
+	for sp: String in green:
+		var p: Dictionary = green[sp].duplicate()
+		p["albedo_tex"] = load(TEX + sp + "_sprays_diff.png")
+		p["normal_tex"] = load(TEX + sp + "_sprays_nor.jpg")
+		leaves[sp] = shader_mat(preload("res://shaders/needles.gdshader"), p)
+		far[sp] = shader_mat(preload("res://shaders/tree_far.gdshader"), {"albedo_tex": load(TEX + "trees_far_diff.png"), "normal_tex": load(TEX + "trees_far_nor.jpg"), "tint_a": p.tint_a, "tint_b": p.tint_b})
+	for v in kinds.size():
+		var id: String = kinds[v][0]
+		var sp := "pine" if id.begins_with("pine") else "fir"
+		var scan: String = kinds[v][1] if kinds[v][1] else sp + "_bark"
+		var bark := shader_mat(preload("res://shaders/bark.gdshader"), {
+			"scan_diff": load(TEX + scan + "_diff.jpg"), "scan_nor": load(TEX + scan + "_nor.jpg"), "bark_diff": load(TEX + sp + "_bark_diff.jpg"), "bark_nor": load(TEX + sp + "_bark_nor.jpg"),
+			"high_tint": Color(1.25, 0.92, 0.70) if sp == "pine" else Color(1, 1, 1)})
+		var pts := _select(data.items["tree"], v)
+		var mats := [bark, leaves[sp]]
+		_place(load(dir + id + "_lod0.res"), mats, pts, [0.0, 15.0], 32.0, false)
+		_place(load(dir + id + "_lod1.res"), mats, pts, [15.0, 44.0], 64.0, false)
+		_place(load(dir + id + "_lod2.res"), mats, pts, [44.0, 100.0], CHUNK, false)
+		_place(load(dir + id + "_lod2.res"), mats, pts, [0.0, 110.0], 64.0, true, Transform3D.IDENTITY, true)
+		_place(load(dir + id + "_lod3.res"), [far[sp]], pts, [100.0, 1500.0], 256.0, false)
+		_place(load(dir + id + "_lod3.res"), [far[sp]], _select(data.items["tree_far"], v), [0.0, 0.0], 400.0, false)
+		_trunk_bodies(pts, kinds[v][2])
+	var thing := func(tex: String, look := {}) -> ShaderMaterial:
+		return _prop(TEX + tex + "_%s.jpg", look)
+	# Name, item kind, variant, picture, ranges of the levels, solid.
+	var things := []
+	for v in 13:
+		things.append(["rock_%s%d" % ["a" if v < 6 else "b", v if v < 6 else v - 6], "rock", v, "rock_moss_set_0%d" % (1 if v < 6 else 2), [9.0, 34.0, 170.0], true])
+	for v in 2:
+		things.append(["roots_%d" % v, "root", v, "tree_roots_0%d" % (v + 1), [7.0, 36.0], false])
+	for v in 3:
+		things.append(["branch_%d" % v, "branch", v, "dry_branches_medium_01", [8.0, 40.0], false])
+	things.append(["stump", "stump", 0, "tree_trunk", [12.0, 90.0], true])
+	things.append(["log", "log", 0, "dead_tree", [12.0, 110.0], true])
+	for v in 4:
+		things.append(["ruin_%d" % v, "ruin", v, "montaigle_ruins_0%d" % [3, 2, 1, 1][v], [70.0, 190.0, 1500.0], false])
+	for t: Array in things:
+		var mat: ShaderMaterial = thing.call(t[3], {"dust_height": 0.0})
+		var pts := _select(data.items[t[1]], t[2])
+		var from := 0.0
+		for l in (t[4] as Array).size():
+			_place(load(dir + "%s_lod%d.res" % [t[0], l]), [mat], pts, [from, t[4][l]], 0.0 if t[1] == "ruin" else [32.0, 64.0, CHUNK][l], t[1] in ["ruin", "rock", "log", "stump"])
+			from = t[4][l]
+		if t[5]:
+			_mesh_bodies((load(dir + "%s_lod%d.res" % [t[0], (t[4] as Array).size() - 1]) as Mesh).create_convex_shape(true, false), Transform3D.IDENTITY, pts)
+		elif t[1] == "ruin":
+			_mesh_bodies((load(dir + t[0] + "_lod1.res") as Mesh).create_trimesh_shape(), Transform3D.IDENTITY, pts)
+	for v in 13:
+		var name := "rock_%s%d" % ["a" if v < 6 else "b", v if v < 6 else v - 6]
+		_place(load(dir + name + "_lod1.res"), [thing.call("rock_moss_set_0%d" % (1 if v < 6 else 2), {})], _select(data.items["stone"], v), [0.0, 30.0], 64.0, false)
 
 
 # --- Materials ----------------------------------------------------------------
@@ -245,12 +311,23 @@ func _convert(id: String, src: BaseMaterial3D, params: Dictionary) -> ShaderMate
 
 # --- Collision ------------------------------------------------------------------
 
+## One body per 48 m square: the physics engine takes 10240 bodies at most.
 func _trunk_bodies(pts: PackedFloat32Array, radius: float) -> void:
+	var cells := {}
 	for k in range(0, pts.size(), WorldData.STRIDE):
 		var shape := CylinderShape3D.new()
 		shape.radius = radius * pts[k + 4]
 		shape.height = 4.0
-		_body(shape, Transform3D(Basis.IDENTITY, Vector3(pts[k], pts[k + 1] + 1.5, pts[k + 2])))
+		var col := CollisionShape3D.new()
+		col.shape = shape
+		col.position = Vector3(pts[k], pts[k + 1] + 1.5, pts[k + 2])
+		var cell := Vector2i(floori(pts[k] / 48.0), floori(pts[k + 2] / 48.0))
+		if not cells.has(cell):
+			cells[cell] = StaticBody3D.new()
+		cells[cell].add_child(col)
+	# Once complete, so that each body is built only once.
+	for body: StaticBody3D in cells.values():
+		add_child(body)
 
 
 func _mesh_bodies(shape: Shape3D, local: Transform3D, pts: PackedFloat32Array) -> void:

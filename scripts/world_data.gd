@@ -22,6 +22,11 @@ const MAPS := {
 			Vector3(-219, -37, -58), Vector3(-219, -37, 60), Vector3(-219, -37, 180), Vector3(-150, -200, -60), Vector3(-240, -80, 45),
 			Vector3(100, -400, 90), Vector3(20, 60, -130), Vector3(130, 180, 60), Vector3(-430, -220, -90), Vector3(-100, -60, -20),
 		]},
+	"forest": {"dir": "res://assets/generated/forest/", "bike": Vector3(-150, -121, -80), "walker": Vector3(-153, -119, -70), "camp": Vector2(-157, -116), "hour": 9.4, "reach": 1.0, "turn": 0.0, "haze": 4.0,
+		"views": [
+			Vector3(-153, -119, -70), Vector3(-153, -119, 90), Vector3(-311, 30, 0), Vector3(-311, 30, -90), Vector3(60, -262, 180),
+			Vector3(60, -262, 0), Vector3(245, 15, 180), Vector3(20, 150, 45), Vector3(-120, -320, -90), Vector3(190, -290, 100),
+		]},
 }
 ## Closed circuits, gates in riding order; the start line is on the first point. All
 ## of a map are dug into it: bake that map again after a change. No map: savane.
@@ -55,6 +60,15 @@ const CIRCUITS: Array[Dictionary] = [
 	{"name": "Canyon : le méandre", "map": "canyon", "gates": [
 		Vector2(-300, -178), Vector2(-370, -192), Vector2(-436, -200), Vector2(-468, -245), Vector2(-440, -318), Vector2(-372, -345),
 		Vector2(-300, -328), Vector2(-252, -286), Vector2(-262, -222),
+	]},
+	{"name": "Forêt : les deux gués", "map": "forest", "gates": [
+		Vector2(-150, -130), Vector2(-60, -150), Vector2(40, -120), Vector2(130, -150), Vector2(220, -110), Vector2(252, -30),
+		Vector2(230, 50), Vector2(170, 90), Vector2(90, 110), Vector2(20, 150), Vector2(-70, 140), Vector2(-130, 90),
+		Vector2(-210, 110), Vector2(-290, 80), Vector2(-315, -20), Vector2(-250, -95),
+	]},
+	{"name": "Forêt : le château", "map": "forest", "gates": [
+		Vector2(-40, -240), Vector2(40, -225), Vector2(130, -235), Vector2(190, -290), Vector2(200, -370), Vector2(130, -420),
+		Vector2(50, -400), Vector2(-10, -430), Vector2(-90, -400), Vector2(-120, -320),
 	]},
 ]
 

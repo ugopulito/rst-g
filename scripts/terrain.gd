@@ -24,6 +24,14 @@ func build(data: WorldData, height_tex: Texture2D, mask_tex: Texture2D, mud_tex:
 		tint(material)
 		outer = [load(dir + "far_0.res"), load(dir + "far_1.res")]
 		_cliffs(dir)
+	elif map == "forest":
+		material.shader = preload("res://shaders/terrain_forest.gdshader")
+		var layers := {"grass": "forest_ground_04", "soil": "forest_leaves_04", "sand": "rocky_trail"}
+		for layer: String in layers:
+			for k: String in ["diff", "nor"]:
+				material.set_shader_parameter("%s_%s" % [layer, k], load("res://assets/textures/forest/%s_%s.jpg" % [layers[layer], k]))
+		material.set_shader_parameter("soil_arm", load("res://assets/textures/forest/forest_leaves_04_arm.jpg"))
+		outer = [load(WorldData.MAPS[map].dir + "far_0.res")]
 	material.set_shader_parameter("height_map", height_tex)
 	material.set_shader_parameter("mask_map", mask_tex)
 	material.set_shader_parameter("mud_map", mud_tex)

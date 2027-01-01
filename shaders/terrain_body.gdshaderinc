@@ -70,6 +70,8 @@ void fragment() {
 	}
 #ifdef CANYON
 	const vec4 AWAY = vec4(0.22, 0.45, 0.1, 0.0);
+#elif defined(FOREST)
+	const vec4 AWAY = vec4(0.4, 0.3, 0.45, 0.0);
 #else
 	const vec4 AWAY = vec4(0.75, 0.2, 0.3, 0.0);
 #endif
@@ -88,10 +90,21 @@ void fragment() {
 	float grass_lum = dot(grass, vec3(0.35, 0.5, 0.15));
 	// Under real blades the ground stays dark litter; far away it takes the blade colour.
 	vec3 litter = grass * vec3(0.52, 0.42, 0.31);
+#ifdef FOREST
+	// Needles and twigs, under cushions of moss that follow the relief of the picture.
+	float cushion = texture(macro_noise, xz / 9.0 + 0.2).r + 0.6 * texture(macro_noise, xz / 2.3).r + 0.5 * (macro - 0.5);
+	float moss = smoothstep(0.80, 0.98, cushion + (grass_lum - 0.25) * 0.5 + 0.10 * m.b) * smoothstep(0.75, 0.9, wnor.y);
+	grass = mix(grass * 0.95, mix(vec3(0.085, 0.105, 0.018), vec3(0.24, 0.26, 0.05), smoothstep(0.12, 0.5, grass_lum)), moss * 0.88);
+	grass = mix(grass, mix(grass, vec3(0.13, 0.145, 0.055), 0.6), smoothstep(25.0, 90.0, dist) * m.r);
+#else
 	grass = mix(litter, tint * (0.35 + 1.3 * grass_lum), smoothstep(12.0, 70.0, dist));
+#endif
 #ifdef CANYON
 	soil = mix(soil, vec3(dot(soil, vec3(0.35, 0.5, 0.15))), 0.35) * vec3(1.25, 1.08, 0.98);
 	sand *= vec3(1.02, 0.80, 0.64);
+#elif defined(FOREST)
+	soil = mix(soil, vec3(dot(soil, vec3(0.35, 0.5, 0.15))), 0.50) * vec3(0.66, 0.60, 0.52);
+	sand *= vec3(0.56, 0.50, 0.43);
 #else
 	soil *= vec3(0.58, 0.57, 0.56);
 	sand *= vec3(0.80, 0.71, 0.61);
@@ -110,6 +123,8 @@ void fragment() {
 		float wood = texture(macro_noise, xz / 610.0).r + 0.5 * texture(macro_noise, xz / 97.0).r;
 #ifdef CANYON
 		col = mix(col, vec3(0.085, 0.095, 0.050), smoothstep(0.66, 0.84, wood) * 0.75 * smoothstep(0.80, 0.92, wnor.y) * smoothstep(900.0, 1700.0, dist));
+#elif defined(FOREST)
+		col = mix(col, vec3(0.040, 0.058, 0.025), smoothstep(350.0, 900.0, dist) * (0.75 + 0.25 * smoothstep(0.55, 0.78, wood)));
 #else
 		col = mix(col, vec3(0.085, 0.095, 0.035), smoothstep(0.55, 0.78, wood) * 0.9);
 #endif

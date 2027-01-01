@@ -11,6 +11,7 @@ uniform vec3 sky_tint : source_color = vec3(0.6, 0.7, 0.8);
 uniform vec3 mud : source_color = vec3(0.30, 0.22, 0.13);
 uniform vec3 deep : source_color = vec3(0.055, 0.065, 0.035);
 uniform float daylight = 1.0;
+uniform float murkiness = 3.2;
 // Expanding rings around the walker: x, z, strength.
 uniform vec3 wader = vec3(0.0);
 varying vec3 wpos;
@@ -46,7 +47,7 @@ void fragment() {
 	float fres = 0.03 + 0.97 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
 	vec2 uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + n.xz * 0.07;
 	vec3 refl = mix(sky_tint, texture(mirror, clamp(uv, 0.002, 0.998)).rgb, mirror_mix);
-	float murk = 1.0 - exp(-depth * 3.2);
+	float murk = 1.0 - exp(-depth * murkiness);
 	vec3 body = mix(mud, deep, murk);
 	ALBEDO = body;
 	EMISSION = body * sky_tint * 0.35 * daylight + refl * fres;

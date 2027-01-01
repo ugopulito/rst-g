@@ -60,7 +60,7 @@ func _ready() -> void:
 	($Scatter as Scatter).build(DATA, map)
 	grass.build(DATA, height_tex, mask_tex, mud_tex, map)
 	tracks.build(DATA, terrain.material, grass.materials)
-	water.build(DATA, height_tex)
+	water.build(DATA, height_tex, map)
 	fire.build(DATA, place.camp)
 	trial.build(DATA, moto)
 	trial.told.connect(_say)
